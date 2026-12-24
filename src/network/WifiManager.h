@@ -12,10 +12,6 @@ public:
 private:
     static constexpr uint32_t CONNECTION_TIMEOUT_MS = 10000;
 
-    bool connecting = false;
-    bool connectionReported = false;
+    bool connected = false;
     uint32_t connectionStartedAt = 0;
-
-    void reportConnection();
-    void reportFailure();
 };

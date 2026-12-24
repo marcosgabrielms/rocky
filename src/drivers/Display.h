@@ -34,6 +34,8 @@ public:
 
     void showTime(const String& time);
 
+    void showConnecting(const char* line1, const char* line2, uint8_t dots);
+
 private:
 
     static constexpr uint8_t WIDTH = 128;

@@ -480,8 +480,9 @@ bool SttClient::acknowledgeRealtimeSegment(uint32_t interactionId, uint32_t sequ
     return acknowledged;
 }
 
-bool SttClient::fetchReminder(uint32_t& interactionId)
+bool SttClient::fetchReminder(bool& available, uint32_t& interactionId)
 {
+    available = false;
     WiFiClient client;
     client.setTimeout(HTTP_TIMEOUT_MS);
     if (!client.connect(STT_SERVER_HOST, STT_SERVER_PORT) ||
@@ -494,9 +495,9 @@ bool SttClient::fetchReminder(uint32_t& interactionId)
     const int statusCode = readStatusCode(client);
     const String body = readResponseBody(client);
     client.stop();
-    bool available = false;
-    return statusCode == 200 && extractJsonBoolean(body, "available", available) && available &&
-           extractJsonUnsigned(body, "interaction_id", interactionId);
+    if (statusCode != 200 || !extractJsonBoolean(body, "available", available))
+        return false;
+    return !available || extractJsonUnsigned(body, "interaction_id", interactionId);
 }
 
 bool SttClient::uploadDataset(const int16_t* pcm16, size_t pcmByteCount, const char* label, uint32_t& index)

@@ -10,42 +10,29 @@ void WifiManager::begin()
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     connectionStartedAt = millis();
-    connecting = true;
-    connectionReported = false;
 }
 
 void WifiManager::update()
 {
-    if (!connecting || connectionReported)
-        return;
-
-    if (WiFi.status() == WL_CONNECTED)
+    if (isConnected() != connected)
     {
-        reportConnection();
-        return;
+        connected = !connected;
+        connectionStartedAt = millis();
+        if (connected)
+            Serial.printf("[WIFI] Connected\n[WIFI] IP: %s\n", WiFi.localIP().toString().c_str());
+        else
+            Serial.println("[WIFI] Connection lost");
     }
 
-    if (millis() - connectionStartedAt >= CONNECTION_TIMEOUT_MS)
-        reportFailure();
+    // O roteador pode demorar mais que o robo para ligar: tenta para sempre.
+    if (!connected && millis() - connectionStartedAt >= CONNECTION_TIMEOUT_MS)
+    {
+        WiFi.disconnect();
+        begin();
+    }
 }
 
 bool WifiManager::isConnected() const
 {
     return WiFi.status() == WL_CONNECTED;
-}
-
-void WifiManager::reportConnection()
-{
-    connecting = false;
-    connectionReported = true;
-    Serial.println("[WIFI] Connected");
-    Serial.printf("[WIFI] IP: %s\n", WiFi.localIP().toString().c_str());
-}
-
-void WifiManager::reportFailure()
-{
-    connecting = false;
-    connectionReported = true;
-    WiFi.disconnect();
-    Serial.println("[WIFI] Connection failed");
 }

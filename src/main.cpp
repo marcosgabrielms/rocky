@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 
 #include <atomic>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include "core/InteractionLatency.h"
 #include "core/DeviceActivity.h"
 #include "dataset/DatasetCollector.h"
+#include "audio/BootSpeech.h"
 #include "audio/SpeechCapture.h"
 #include "audio/VoiceActivityDetector.h"
 #include "graphics/Eyes.h"
@@ -38,9 +40,9 @@ namespace
 {
 constexpr size_t MIC_BLOCK_SAMPLES = 64;
 constexpr uint32_t MIC_REPORT_INTERVAL_MS = 250;
-constexpr uint32_t HEALTH_CHECK_DELAY_MS = 500;
 constexpr uint32_t ATTENTION_TIMEOUT_MS = 6000;
-constexpr uint32_t REMINDER_POLL_INTERVAL_MS = 2000;
+constexpr uint32_t SERVER_POLL_INTERVAL_MS = 2000;
+constexpr uint32_t CONNECTING_FRAME_MS = 500;
 // Acima da duracao de um "Koda" sozinho: a chamada responde rapido e o pedido longo ganha a pausa maior.
 constexpr uint32_t LONG_SPEECH_MS = 2000;
 constexpr uint32_t NO_REMINDER = UINT32_MAX;
@@ -177,7 +179,8 @@ uint64_t micSumOfSquares = 0;
 int64_t micSum = 0;
 size_t micSampleCount = 0;
 uint32_t lastMicReportAt = 0;
-uint32_t wifiConnectedAt = 0;
+uint32_t lastConnectingFrameAt = 0;
+uint8_t connectingDots = 0;
 uint32_t visualCommandWindowStartedAt = 0;
 uint32_t interactionId = 0;
 InteractionLatency interactionLatency;
@@ -202,8 +205,8 @@ char calibrationVoiceLevel[7] = "normal";
 char calibrationFanState[4] = "off";
 bool diagnosticVadArmed = false;
 std::atomic<uint32_t> pendingReminder{NO_REMINDER};
-bool healthCheckAttempted = false;
-bool sttServerAvailable = false;
+std::atomic<bool> sttServerAvailable{false};
+bool readySpeechPending = false;
 bool timeSyncStarted = false;
 bool backendConversationActive = false;
 bool visualCommandWindowActive = false;
@@ -903,16 +906,69 @@ void resumeAttentionAfterSpeech()
 }
 
 // Consulta fora do loop principal para a rede nunca atrasar a leitura do microfone.
-void pollReminders(void*)
+void pollServer(void*)
 {
     while (true)
     {
-        vTaskDelay(pdMS_TO_TICKS(REMINDER_POLL_INTERVAL_MS));
+        vTaskDelay(pdMS_TO_TICKS(SERVER_POLL_INTERVAL_MS));
+        if (!wifiManager.isConnected())
+        {
+            sttServerAvailable = false;
+            continue;
+        }
+        if (!sttServerAvailable)
+        {
+            sttServerAvailable = sttClient.checkHealth();
+            continue;
+        }
+        if (pendingReminder != NO_REMINDER)
+            continue;
+
+        bool available = false;
         uint32_t reminderInteraction = 0;
-        if (pendingReminder == NO_REMINDER && wifiManager.isConnected() &&
-            sttClient.fetchReminder(reminderInteraction))
+        if (!sttClient.fetchReminder(available, reminderInteraction))
+            sttServerAvailable = sttClient.checkHealth();
+        else if (available)
             pendingReminder = reminderInteraction;
     }
+}
+
+void speakBootClip(const BootClip (&clips)[BOOT_CLIP_VARIANTS])
+{
+    beginSpeaking();
+    playBootClip(speaker, clips, updateSpeakingVisual);
+    returnToIdle();
+}
+
+// Sem Wi-Fi ou API, a tela diz o que falta; os olhos voltam junto com a conexao.
+void updateConnection(uint32_t now)
+{
+    static bool wasAvailable = false;
+    if (sttServerAvailable)
+    {
+        if (wasAvailable || interactionState != InteractionState::Idle)
+            return;
+        wasAvailable = true;
+        Serial.println("[STT] server available");
+        if (readySpeechPending)
+            speakBootClip(READY_CLIPS);
+        else
+            returnToIdle();
+        readySpeechPending = false;
+        return;
+    }
+
+    wasAvailable = false;
+    // Dormindo, continua com os olhos fechados.
+    if (deviceActivity.isSleeping() || now - lastConnectingFrameAt < CONNECTING_FRAME_MS || display.isBusy())
+        return;
+    lastConnectingFrameAt = now;
+    connectingDots = (connectingDots + 1) % 4;
+    // \x82 e \x88 sao "e" agudo e circunflexo na fonte da tela.
+    if (wifiManager.isConnected())
+        display.showConnecting("Cad\x88 meu c\x82" "rebro?", "Esperando a API", connectingDots);
+    else
+        display.showConnecting("Procurando o Wi-Fi", "J\xA0 volto", connectingDots);
 }
 
 // Fala mesmo dormindo; durante uma conversa, espera ela terminar.
@@ -1125,6 +1181,10 @@ void setup()
         speaker.playTestTone();
 
     deviceActivity.begin();
+    // So ao ligar na energia: um reinicio por falha nao deve acordar nem repetir a fala.
+    const bool poweredOn = esp_reset_reason() == ESP_RST_POWERON;
+    if (poweredOn)
+        deviceActivity.setSleeping(false);
     if (deviceActivity.isSleeping())
         setVisualState(Eyes::VisualState::Sleeping, false);
 
@@ -1137,7 +1197,12 @@ void setup()
     wifiManager.begin();
     if constexpr (!MIC_DIAGNOSTIC_MODE)
         // Prioridade da tarefa ociosa: esperar o servidor nao pode disparar o watchdog do nucleo 0.
-        xTaskCreatePinnedToCore(pollReminders, "reminders", 8192, nullptr, tskIDLE_PRIORITY, nullptr, 0);
+        xTaskCreatePinnedToCore(pollServer, "server", 8192, nullptr, tskIDLE_PRIORITY, nullptr, 0);
+    if (poweredOn && !MIC_DIAGNOSTIC_MODE)
+    {
+        readySpeechPending = true;
+        speakBootClip(SEARCHING_CLIPS);
+    }
     lastMicReportAt = millis();
     Serial.println("[SYSTEM] Rocky ready");
     if constexpr (MIC_DIAGNOSTIC_MODE)
@@ -1169,22 +1234,10 @@ void loop()
         processMicrophoneSamples(micSamples, microphone.readSamples(micSamples, MIC_BLOCK_SAMPLES));
 
     wifiManager.update();
-    if (!healthCheckAttempted && wifiManager.isConnected())
+    if (!timeSyncStarted && wifiManager.isConnected())
     {
-        if (!timeSyncStarted)
-        {
-            timeService.begin();
-            timeSyncStarted = true;
-        }
-
-        if (wifiConnectedAt == 0)
-            wifiConnectedAt = millis();
-        else if (millis() - wifiConnectedAt >= HEALTH_CHECK_DELAY_MS)
-        {
-            healthCheckAttempted = true;
-            sttServerAvailable = sttClient.checkHealth();
-            Serial.println(sttServerAvailable ? "[STT] server available" : "[STT] server unavailable");
-        }
+        timeService.begin();
+        timeSyncStarted = true;
     }
 
     if (!MIC_DIAGNOSTIC_MODE && !datasetCollector.isActive())
@@ -1192,7 +1245,10 @@ void loop()
     updateCommandWindow(millis());
     if constexpr (ATTENTION_VAD_DIAGNOSTICS)
         attentionVadDiagnostics.report(millis());
-    animator.update();
+    if constexpr (!MIC_DIAGNOSTIC_MODE)
+        updateConnection(millis());
+    if (sttServerAvailable || MIC_DIAGNOSTIC_MODE || deviceActivity.isSleeping())
+        animator.update();
     if (currentVisualState == Eyes::VisualState::Waking && animator.isWakingComplete())
     {
         if (attentionAfterWakingAnimation)

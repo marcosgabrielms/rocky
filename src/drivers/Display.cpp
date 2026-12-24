@@ -115,3 +115,19 @@ void Display::showTime(const String& time)
     oled.print(time);
     show();
 }
+
+void Display::showConnecting(const char* line1, const char* line2, uint8_t dots)
+{
+    clear();
+    oled.cp437(true);
+    oled.setTextColor(SSD1306_WHITE);
+    oled.setTextSize(1);
+    // Cada caractere da fonte padrao ocupa 6 pixels.
+    oled.setCursor((WIDTH - strlen(line1) * 6) / 2, 14);
+    oled.print(line1);
+    oled.setCursor((WIDTH - strlen(line2) * 6) / 2, 28);
+    oled.print(line2);
+    for (uint8_t dot = 0; dot < dots; ++dot)
+        oled.fillCircle(WIDTH / 2 - 12 + dot * 12, 50, 3, SSD1306_WHITE);
+    show();
+}

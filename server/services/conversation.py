@@ -1,5 +1,6 @@
 """Estado conversacional em memória, separado por dispositivo Rocky."""
 
+import random
 import re
 import time
 import unicodedata
@@ -33,6 +34,7 @@ from services.long_term_memory import (
     parse_memory_forget_request,
 )
 from services.llm import ConversationMessage, LLMClient, LLMError, SentenceBuffer, StreamingLLMClient
+from services.notepad import COMPOSE_INSTRUCTION, NotepadRequest, open_notepad, parse_notepad_request
 from services.reminders import (
     ReminderServiceProtocol,
     is_reminder_list_request,
@@ -59,6 +61,11 @@ MEMORY_CONTEXT_HEADER = (
     "nao as apresente como uma nova fala do usuario:"
 )
 REMINDER_TIMEZONE = ZoneInfo("America/Sao_Paulo")
+NOTEPAD_WRITTEN_SPEECHES = (
+    "Escrevi no Bloco de Notas. Minha letra ficou ótima, pode reparar.",
+    "Tá escrito no Bloco de Notas. Secretário particular, e nem salário eu tenho.",
+    "Pronto, está no Bloco de Notas. E olha que eu nem tenho dedos.",
+)
 
 
 def is_wake_phrase(text: str) -> bool:
@@ -181,6 +188,10 @@ class ConversationManager:
         if decision.kind is not InteractionKind.LLM:
             raise ValueError("A non-LLM interaction decision requires a direct response")
 
+        notepad_request = parse_notepad_request(decision.text)
+        if notepad_request is not None:
+            return self._notepad_response(notepad_request, decision)
+
         try:
             result = self._llm_client.ask(decision.text, context=decision.context)
         except LLMError as error:
@@ -213,6 +224,13 @@ class ConversationManager:
             return StreamedConversationResponse(response=decision.direct_response, sentences=())
         if decision.kind is not InteractionKind.LLM:
             raise ValueError("A non-LLM interaction decision requires a direct response")
+
+        notepad_request = parse_notepad_request(decision.text)
+        if notepad_request is not None:
+            response = self._notepad_response(notepad_request, decision)
+            if on_sentence is not None:
+                on_sentence(response["text"], 0, 0)
+            return StreamedConversationResponse(response=response, sentences=(response["text"],))
 
         if not isinstance(self._llm_client, StreamingLLMClient):
             return StreamedConversationResponse(
@@ -371,6 +389,11 @@ class ConversationManager:
         authorization_response = self._resolve_authorization(conversation_user_id, text)
         if authorization_response is not None:
             return authorization_response, ()
+
+        # Segue o caminho assíncrono do modelo: abrir a janela ou compor o texto pode levar segundos.
+        if parse_notepad_request(text) is not None:
+            technical("[ROUTER] intent=notepad")
+            return None, ()
 
         if is_reminder_list_request(normalized):
             return self._reminder_list_response(conversation_user_id)
@@ -551,6 +574,36 @@ class ConversationManager:
         technical("[ROUTER] fallback=llm")
         technical("[CONVERSATION] completed -> idle")
         return None, context
+
+    def _notepad_response(self, request: NotepadRequest, decision: InteractionDecision) -> BackendResponse:
+        """Só confirma o que aconteceu de fato no PC."""
+        content = request.content
+        if request.compose:
+            instruction = ConversationMessage(role="system", content=COMPOSE_INSTRUCTION)
+            try:
+                content = self._llm_client.ask(decision.text, context=(instruction,)).text.strip()
+            except LLMError as error:
+                technical(f"[NOTEPAD] compose error={type(error).__name__}")
+                content = ""
+            if not content:
+                return self._idle_llm_response("Me deu um branco e não consegui criar o texto. Não escrevi nada.")
+        try:
+            opened = open_notepad(content)
+        except OSError as error:
+            log_error("Falha ao usar o Bloco de Notas.")
+            technical(f"[NOTEPAD] error={type(error).__name__}")
+            return self._idle_llm_response("Não consegui usar o Bloco de Notas no seu PC.")
+        if not opened:
+            return self._idle_llm_response(
+                "Salvei a nota, mas não vi o Bloco de Notas abrir." if content
+                else "Tentei, mas não vi o Bloco de Notas abrir."
+            )
+        if not content:
+            return self._idle_llm_response(
+                "Abri o Bloco de Notas. Para eu escrever, peça tudo de uma vez: "
+                "abre o bloco de notas e escreve, seguido do texto."
+            )
+        return self._idle_llm_response(random.choice(NOTEPAD_WRITTEN_SPEECHES))
 
     def _with_relevant_memories(
         self,

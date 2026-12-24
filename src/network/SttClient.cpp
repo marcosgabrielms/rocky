@@ -480,6 +480,25 @@ bool SttClient::acknowledgeRealtimeSegment(uint32_t interactionId, uint32_t sequ
     return acknowledged;
 }
 
+bool SttClient::fetchReminder(uint32_t& interactionId)
+{
+    WiFiClient client;
+    client.setTimeout(HTTP_TIMEOUT_MS);
+    if (!client.connect(STT_SERVER_HOST, STT_SERVER_PORT) ||
+        client.printf("GET /reminders/next HTTP/1.1\r\nHost: %s:%u\r\nConnection: close\r\n\r\n",
+                      STT_SERVER_HOST, STT_SERVER_PORT) <= 0)
+    {
+        client.stop();
+        return false;
+    }
+    const int statusCode = readStatusCode(client);
+    const String body = readResponseBody(client);
+    client.stop();
+    bool available = false;
+    return statusCode == 200 && extractJsonBoolean(body, "available", available) && available &&
+           extractJsonUnsigned(body, "interaction_id", interactionId);
+}
+
 bool SttClient::uploadDataset(const int16_t* pcm16, size_t pcmByteCount, const char* label, uint32_t& index)
 {
     WiFiClient client;

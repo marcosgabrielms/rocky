@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 
@@ -39,6 +40,8 @@ constexpr size_t MIC_BLOCK_SAMPLES = 64;
 constexpr uint32_t MIC_REPORT_INTERVAL_MS = 250;
 constexpr uint32_t HEALTH_CHECK_DELAY_MS = 500;
 constexpr uint32_t ATTENTION_TIMEOUT_MS = 6000;
+constexpr uint32_t REMINDER_POLL_INTERVAL_MS = 2000;
+constexpr uint32_t NO_REMINDER = UINT32_MAX;
 constexpr bool SERIAL_VERBOSE_AUDIO = false;
 constexpr bool MIC_DIAGNOSTIC_MODE = false;
 constexpr bool VAD_TRIGGER_DIAGNOSTICS = false;
@@ -196,6 +199,7 @@ DiagnosticCaptureMode diagnosticCaptureMode = DiagnosticCaptureMode::None;
 char calibrationVoiceLevel[7] = "normal";
 char calibrationFanState[4] = "off";
 bool diagnosticVadArmed = false;
+std::atomic<uint32_t> pendingReminder{NO_REMINDER};
 bool healthCheckAttempted = false;
 bool sttServerAvailable = false;
 bool timeSyncStarted = false;
@@ -896,6 +900,34 @@ void resumeAttentionAfterSpeech()
         setVisualState(Eyes::VisualState::Attention, false);
 }
 
+// Consulta fora do loop principal para a rede nunca atrasar a leitura do microfone.
+void pollReminders(void*)
+{
+    while (true)
+    {
+        vTaskDelay(pdMS_TO_TICKS(REMINDER_POLL_INTERVAL_MS));
+        uint32_t reminderInteraction = 0;
+        if (pendingReminder == NO_REMINDER && wifiManager.isConnected() &&
+            sttClient.fetchReminder(reminderInteraction))
+            pendingReminder = reminderInteraction;
+    }
+}
+
+// Fala mesmo dormindo; durante uma conversa, espera ela terminar.
+void speakPendingReminder()
+{
+    if (pendingReminder == NO_REMINDER || interactionState != InteractionState::Idle ||
+        currentVisualState == Eyes::VisualState::Waking || datasetCollector.isActive() ||
+        voiceActivityDetector.isSpeaking() || voiceActivityDetector.isStartingSpeech())
+        return;
+
+    Serial.println("[REMINDER] speaking");
+    if (!sttClient.playRealtimeInteraction(speaker, pendingReminder, {beginSpeaking, updateSpeakingVisual}))
+        Serial.println("[REMINDER] failed, will retry");
+    pendingReminder = NO_REMINDER;
+    returnToIdle();
+}
+
 void setVisualState(Eyes::VisualState state, bool showConfirmation)
 {
     if (currentVisualState == state)
@@ -1098,6 +1130,9 @@ void setup()
         Serial.println("Buffer de captura PCM16 alocado na PSRAM.");
 
     wifiManager.begin();
+    if constexpr (!MIC_DIAGNOSTIC_MODE)
+        // Prioridade da tarefa ociosa: esperar o servidor nao pode disparar o watchdog do nucleo 0.
+        xTaskCreatePinnedToCore(pollReminders, "reminders", 8192, nullptr, tskIDLE_PRIORITY, nullptr, 0);
     lastMicReportAt = millis();
     Serial.println("[SYSTEM] Rocky ready");
     if constexpr (MIC_DIAGNOSTIC_MODE)
@@ -1164,4 +1199,5 @@ void loop()
             setVisualState(Eyes::VisualState::Idle, false);
     }
     reportMicrophoneLevel(millis());
+    speakPendingReminder();
 }

@@ -15,6 +15,7 @@ from services.reminders import (
     RECURRENCE_WEEKLY,
     ReminderRecurrence,
     ReminderService,
+    is_reminder_request,
     parse_reminder_request,
 )
 
@@ -91,6 +92,58 @@ class ReminderServiceTest(unittest.TestCase):
         self.assertEqual(service.list_pending("user-a"), ())
         service.close()
 
+    def test_parser_keeps_the_original_accents_for_speech(self) -> None:
+        for request, expected in (
+            ("me lembra daqui a 2 minutos de beber água", "beber água"),
+            ("me lembra hoje às 18:30 de guardar o guarda-chuva, às 19:00.", "guardar o guarda-chuva, às 19:00"),
+            ("me lembra todo dia às 18:30 de tomar remédio", "tomar remédio"),
+        ):
+            self.assertEqual(parse_reminder_request(request, now=NOW).text, expected)
+
+    def test_parser_accepts_natural_requests(self) -> None:
+        def at(day: int, hour: int, minute: int = 0, second: int = 0) -> float:
+            return datetime(2026, 10, day, hour, minute, second, tzinfo=SAO_PAULO).timestamp()
+
+        for request, text, due_at in (
+            ("Me lembro daqui a 5 segundos pra ver a água", "ver a água", at(16, 10, 0, 5)),
+            ("me lembre em dois minutos de beber água", "beber água", at(16, 10, 2)),
+            ("me lembra daqui a meia hora que tenho reunião", "tenho reunião", at(16, 10, 30)),
+            ("Me lembra de beber água daqui a uma hora.", "beber água", at(16, 11)),
+            ("me lembrar da reunião às 18h30", "reunião", at(16, 18, 30)),
+            ("me lembra amanhã às 8 horas para eu ligar pra Ana", "ligar pra Ana", at(17, 8)),
+            ("me lembra amanhã às 0h de dormir", "dormir", at(17, 0)),
+            ("me lembra toda terça-feira às 9h de tirar o lixo", "tirar o lixo", at(20, 9)),
+        ):
+            with self.subTest(request=request):
+                parsed = parse_reminder_request(request, now=NOW)
+                self.assertEqual((parsed.text, parsed.due_at), (text, due_at))
+
+    def test_parser_recovers_misheard_request_but_not_ordinary_questions(self) -> None:
+        parsed = parse_reminder_request("Milena da Guia, seis segundos pra ver a água.", now=NOW)
+        self.assertEqual((parsed.text, parsed.due_at), ("ver a água", NOW.timestamp() + 6))
+        for request, seconds in (
+            ("Milena da Guia, seis segundos.", 6), ("Daqui a 10 segundos.", 10), ("me lembra em um minuto", 60),
+        ):
+            with self.subTest(request=request):
+                parsed = parse_reminder_request(request, now=NOW)
+                self.assertEqual((parsed.text, parsed.due_at), ("seu aviso", NOW.timestamp() + seconds))
+        for request in (
+            "quantos segundos tem 2 minutos",
+            "me explica em 2 minutos de forma simples",
+            "o que fazer em 30 minutos de treino",
+            "me conta uma história de 5 minutos para dormir",
+        ):
+            with self.subTest(request=request):
+                self.assertIsNone(parse_reminder_request(request, now=NOW))
+                self.assertFalse(is_reminder_request(request))
+
+    def test_unclear_requests_never_reach_the_llm_as_reminders(self) -> None:
+        self.assertIsNone(parse_reminder_request("me lembra daqui a 0 minutos de algo", now=NOW))
+        self.assertIsNone(parse_reminder_request("me lembra de beber água", now=NOW))
+        self.assertTrue(is_reminder_request("me lembre de beber água"))
+        self.assertTrue(is_reminder_request("inicia uma contagem de 6 segundos"))
+        self.assertFalse(is_reminder_request("me lembro de quando choveu"))
+
     def test_safe_match_requires_exactly_one_pending_reminder(self) -> None:
         service = ReminderService(self.database_path)
         supermarket = service.create("user-a", "ir ao supermercado", 100.0, now=1.0)
@@ -157,6 +210,8 @@ class ReminderServiceTest(unittest.TestCase):
         )
 
         self.assertIn("Lembrete salvo", created["text"])
+        self.assertEqual(created["actions"][0]["line1"], "Lembrete salvo para 12:00:")
+        self.assertEqual(created["actions"][0]["line2"], "fazer a atividade")
         self.assertIn("fazer a atividade", listed["text"])
         self.assertEqual(cancelled["text"], "Lembrete cancelado.")
         self.assertEqual(reminder_service.list_pending("local-user"), ())

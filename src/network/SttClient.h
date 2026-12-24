@@ -69,6 +69,7 @@ public:
     bool playResponseAudio(Speaker& speaker, const PlaybackCallbacks& callbacks);
     bool playRealtimeInteraction(Speaker& speaker, uint32_t interactionId,
                                  const PlaybackCallbacks& callbacks);
+    bool fetchReminder(uint32_t& interactionId);
     bool uploadDataset(const int16_t* pcm16, size_t pcmByteCount, const char* label, uint32_t& index);
     bool uploadCalibration(const int16_t* pcm16,
                            size_t pcmByteCount,

@@ -419,7 +419,10 @@ class ConversationManager:
                 {
                     "text": f"Lembrete salvo para {self._format_reminder_due(reminder.due_at)}.",
                     "interaction_state": "idle",
-                    "actions": [show_text("Lembrete", "salvo", 2000)],
+                    # A ação é o que ele fala: repetir hora e texto expõe um erro de escuta.
+                    "actions": [show_text(
+                        f"Lembrete salvo para {self._format_reminder_due(reminder.due_at)}:", reminder.text, 2000,
+                    )],
                 },
                 (),
             )

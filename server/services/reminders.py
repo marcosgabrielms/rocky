@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from pathlib import Path
+import random
 import re
 import sqlite3
 from threading import RLock
@@ -15,16 +17,33 @@ from zoneinfo import ZoneInfo
 
 
 REMINDER_STATUSES = frozenset({"pending", "delivered", "acknowledged", "cancelled"})
-REMINDER_PREFIX_PATTERN = re.compile(r"^(?:me\s+lembra|lembra[-\s]me)\b", re.IGNORECASE)
-RELATIVE_REMINDER_PATTERN = re.compile(
-    r"^(?:me\s+lembra|lembra[-\s]me)\s+daqui\s+a\s+(?P<amount>\d+)\s+"
-    r"(?P<unit>minuto(?:s)?|hora(?:s)?)\s+de\s+(?P<text>.+)$",
-    re.IGNORECASE,
+# "me lembro" fica fora: sem horário reconhecido, costuma ser só conversa.
+REMINDER_PREFIX_PATTERN = re.compile(r"^(?:me\s+lembr(?:a|e|ar)|lembr[ae]\s+me)\b", re.IGNORECASE)
+NUMBER_WORDS = {
+    "meia": 0.5, "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
+    "sete": 7, "oito": 8, "nove": 9, "dez": 10, "quinze": 15, "vinte": 20, "trinta": 30, "quarenta": 40,
+    "cinquenta": 50,
+}
+_REQUEST = r"(?:me\s+lembr(?:a|e|o|ar)|lembr[ae]\s+me)"
+_DELAY = rf"(?P<amount>\d+|{'|'.join(NUMBER_WORDS)})\s+(?P<unit>segundos?|minutos?|horas?)"
+_LINK = r"(?:d[aeo]s?|que|(?:pra|para)(?:\s+eu)?)"
+_WHEN = (
+    rf"(?:(?:daqui\s+a|dentro\s+de|em)\s+{_DELAY}"
+    r"|(?:(?P<day>hoje|amanha|todo\s+dia|todos\s+os\s+dias"
+    r"|tod[ao]\s+(?P<weekday>segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:\s+feira)?)\s+(?:as?\s+)?|as?\s+)"
+    r"(?P<hour>\d{1,2})(?:(?::|h)(?P<minute>\d{2})|h|\s+horas?)?)"
 )
-TODAY_REMINDER_PATTERN = re.compile(
-    r"^(?:me\s+lembra|lembra[-\s]me)\s+hoje\s+(?:as\s*)?(?P<hour>\d{1,2})"
-    r"(?::(?P<minute>\d{2}))?\s+de\s+(?P<text>.+)$",
-    re.IGNORECASE,
+REMINDER_REQUEST_PATTERNS = (
+    re.compile(rf"^{_REQUEST}\s+{_WHEN}(?:\s+{_LINK}\s+(?P<text>.+))?$"),
+    re.compile(rf"^{_REQUEST}\s+{_LINK}\s+(?P<text>.+?)\s+{_WHEN}$"),
+)
+# O Whisper já ouviu "me lembra daqui a" como "Milena da Guia"; a resposta repete o pedido para conferência.
+MISHEARD_REMINDER_PATTERN = re.compile(rf"^(?P<head>.+?)\s+{_DELAY}(?:\s+{_LINK}\s+(?P<text>.+))?$")
+MISHEARD_MINIMUM_SIMILARITY = 0.65
+# Uma pausa pode encerrar a captura antes do assunto; o pedido ainda vale como aviso.
+DEFAULT_REMINDER_TEXT = "seu aviso"
+TIMER_PATTERN = re.compile(
+    rf"\b(?:lembrete|alarme|timer|temporizador|cronometro|contagem|me\s+avis[ae]|me\s+acord[ae])\b.*\b{_DELAY}\b"
 )
 REMINDER_LIST_PATTERN = re.compile(r"^quais\s+lembretes\s+eu\s+tenho$", re.IGNORECASE)
 REMINDER_CANCEL_PATTERN = re.compile(
@@ -37,30 +56,29 @@ REMINDER_RESCHEDULE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 REMINDER_DELAY_PATTERN = re.compile(
-    r"^adia(?:r)?\s+(?:o\s+)?lembrete\s+(?:do|da|de)\s+(?P<text>.+?)\s+por\s+"
-    r"(?P<amount>\d+)\s+(?P<unit>minuto(?:s)?|hora(?:s)?)$",
+    rf"^adia(?:r)?\s+(?:o\s+)?lembrete\s+(?:do|da|de)\s+(?P<text>.+?)\s+por\s+{_DELAY}$",
     re.IGNORECASE,
 )
 REMINDER_SNOOZE_PATTERN = re.compile(
-    r"^(?:me\s+lembra|lembra[-\s]me)\s+de\s+novo\s+daqui\s+a\s+(?P<amount>\d+)\s+"
-    r"(?P<unit>minuto(?:s)?|hora(?:s)?)$",
-    re.IGNORECASE,
-)
-DAILY_REMINDER_PATTERN = re.compile(
-    r"^(?:me\s+lembra|lembra[-\s]me)\s+todo\s+dia\s+(?:as\s*)?(?P<hour>\d{1,2})"
-    r"(?::(?P<minute>\d{2}))?\s+de\s+(?P<text>.+)$",
-    re.IGNORECASE,
-)
-WEEKLY_REMINDER_PATTERN = re.compile(
-    r"^(?:me\s+lembra|lembra[-\s]me)\s+toda\s+(?P<weekday>segunda(?:\s+feira)?)\s+"
-    r"(?:as\s*)?(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s+de\s+(?P<text>.+)$",
+    rf"^{_REQUEST}\s+de\s+novo\s+(?:daqui\s+a|em)\s+{_DELAY}$",
     re.IGNORECASE,
 )
 RECURRENCE_DAILY = "daily"
 RECURRENCE_WEEKLY = "weekly"
 REMINDER_RECURRENCES = frozenset({RECURRENCE_DAILY, RECURRENCE_WEEKLY})
-WEEKDAY_BY_NAME = {"segunda": 0, "segunda feira": 0}
+WEEKDAY_BY_NAME = {
+    "segunda": 0, "terca": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sabado": 5, "domingo": 6,
+}
 REMINDER_TIMEZONE = ZoneInfo("America/Sao_Paulo")
+LATE_REMINDER_SECONDS = 300
+# O lembrete vem sempre primeiro; a graça fica no fim para não esconder o recado.
+REMINDER_SPEECHES = (
+    "Lembrete: {text}. Depois não diga que eu não avisei.",
+    "Ei, lembrete: {text}. Eu até faria por você, mas esqueceram de me dar braços.",
+    "Você pediu, eu lembrei: {text}. De nada.",
+    "Lembrete: {text}. Minha parte eu fiz, agora é com você.",
+    "Hora do lembrete: {text}. Sim, era sério quando você pediu.",
+)
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _STOPWORDS = frozenset({
     "a", "ao", "as", "com", "da", "das", "de", "do", "dos", "e", "em", "na", "no",
@@ -391,53 +409,67 @@ class ReminderService:
         )
 
 
+def build_reminder_speech(reminder: Reminder, *, now: float) -> str:
+    """Monta a fala do lembrete sem depender do LLM."""
+    if now - reminder.due_at > LATE_REMINDER_SECONDS:
+        return f"Lembrete atrasado: {reminder.text}. Eu não consegui avisar na hora."
+    return random.choice(REMINDER_SPEECHES).format(text=reminder.text)
+
+
 def parse_reminder_request(text: str, *, now: datetime) -> ParsedReminderRequest | None:
-    """Interpreta somente os formatos deterministas iniciais de lembrete."""
+    """Interpreta somente os formatos deterministas de lembrete."""
     normalized = _normalize(text)
-    daily_match = DAILY_REMINDER_PATTERN.fullmatch(normalized)
-    if daily_match is not None:
-        due_at = _next_daily_due(now, daily_match.group("hour"), daily_match.group("minute"))
-        reminder_text = daily_match.group("text").strip()
-        if due_at is not None and reminder_text:
-            return ParsedReminderRequest(
-                text=reminder_text,
-                due_at=due_at,
-                recurrence=ReminderRecurrence(RECURRENCE_DAILY),
-            )
+    match = next(filter(None, (pattern.fullmatch(normalized) for pattern in REMINDER_REQUEST_PATTERNS)), None)
+    if match is None:
+        return _parse_misheard_request(text, normalized, now)
 
-    weekly_match = WEEKLY_REMINDER_PATTERN.fullmatch(normalized)
-    if weekly_match is not None:
-        weekday = WEEKDAY_BY_NAME.get(weekly_match.group("weekday"))
-        due_at = _next_weekly_due(now, weekday, weekly_match.group("hour"), weekly_match.group("minute"))
-        reminder_text = weekly_match.group("text").strip()
-        if due_at is not None and reminder_text:
-            return ParsedReminderRequest(
-                text=reminder_text,
-                due_at=due_at,
-                recurrence=ReminderRecurrence(RECURRENCE_WEEKLY, weekday),
-            )
-    relative_match = RELATIVE_REMINDER_PATTERN.fullmatch(normalized)
-    if relative_match is not None:
-        amount = int(relative_match.group("amount"))
-        reminder_text = relative_match.group("text").strip()
-        if amount <= 0 or not reminder_text:
-            return None
-        unit = relative_match.group("unit")
-        delta = timedelta(minutes=amount) if unit.startswith("minuto") else timedelta(hours=amount)
-        return ParsedReminderRequest(text=reminder_text, due_at=(now + delta).timestamp())
+    recurrence = None
+    day = match.group("day") or "hoje"
+    hour, minute = match.group("hour"), match.group("minute")
+    if match.group("amount") is not None:
+        delay = _delay_seconds(match.group("amount"), match.group("unit"))
+        due_at = now.timestamp() + delay if delay > 0 else None
+    elif match.group("weekday") is not None:
+        recurrence = ReminderRecurrence(RECURRENCE_WEEKLY, WEEKDAY_BY_NAME[match.group("weekday")])
+        due_at = _next_weekly_due(now, recurrence.weekday, hour, minute)
+    elif day.startswith("todo"):
+        recurrence = ReminderRecurrence(RECURRENCE_DAILY)
+        due_at = _next_daily_due(now, hour, minute)
+    elif day == "amanha":
+        tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        due_at = _next_daily_due(tomorrow - timedelta(microseconds=1), hour, minute)
+    else:
+        due_at = _next_daily_due(now, hour, minute, require_today=True)
+    if due_at is None:
+        return None
+    return ParsedReminderRequest(_requested_text(text, normalized, match), due_at, recurrence)
 
-    today_match = TODAY_REMINDER_PATTERN.fullmatch(normalized)
-    if today_match is None:
+
+def _parse_misheard_request(text: str, normalized: str, now: datetime) -> ParsedReminderRequest | None:
+    match = MISHEARD_REMINDER_PATTERN.fullmatch(normalized)
+    if match is None:
         return None
-    hour = int(today_match.group("hour"))
-    minute = int(today_match.group("minute") or 0)
-    reminder_text = today_match.group("text").strip()
-    if hour > 23 or minute > 59 or not reminder_text:
+    heard = match.group("head").replace(" ", "")
+    if heard != "daquia" and SequenceMatcher(None, heard, "melembradaquia").ratio() < MISHEARD_MINIMUM_SIMILARITY:
         return None
-    due_datetime = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if due_datetime <= now:
+    delay = _delay_seconds(match.group("amount"), match.group("unit"))
+    if delay <= 0:
         return None
-    return ParsedReminderRequest(text=reminder_text, due_at=due_datetime.timestamp())
+    return ParsedReminderRequest(
+        _requested_text(text, normalized, match), now.timestamp() + delay,
+    )
+
+
+def _requested_text(text: str, normalized: str, match: re.Match[str]) -> str:
+    """Recupera do pedido original os acentos do texto, que será falado."""
+    excerpt = match.group("text")
+    if excerpt is None:
+        return DEFAULT_REMINDER_TEXT
+    start = match.start("text")
+    first = len(normalized[:start].split())
+    tokens = list(re.finditer(r"[^\W_]+(?::[^\W_]+)*", text))[first:first + len(excerpt.split())]
+    original = text[tokens[0].start():tokens[-1].end()] if tokens else ""
+    return original if _normalize(original) == excerpt else excerpt
 
 
 def parse_reminder_reschedule_request(text: str, *, now: datetime) -> ParsedReminderRescheduleRequest | None:
@@ -455,24 +487,18 @@ def parse_reminder_delay_request(text: str) -> ParsedReminderDelayRequest | None
     match = REMINDER_DELAY_PATTERN.fullmatch(_normalize(text))
     if match is None:
         return None
-    amount = int(match.group("amount"))
+    delay_seconds = _delay_seconds(match.group("amount"), match.group("unit"))
     reminder_text = match.group("text").strip()
-    if amount <= 0 or not reminder_text:
+    if delay_seconds <= 0 or not reminder_text:
         return None
-    return ParsedReminderDelayRequest(
-        text=reminder_text,
-        delay_seconds=_delay_seconds(amount, match.group("unit")),
-    )
+    return ParsedReminderDelayRequest(text=reminder_text, delay_seconds=delay_seconds)
 
 
 def parse_reminder_snooze_request(text: str) -> float | None:
     match = REMINDER_SNOOZE_PATTERN.fullmatch(_normalize(text))
     if match is None:
         return None
-    amount = int(match.group("amount"))
-    if amount <= 0:
-        return None
-    return _delay_seconds(amount, match.group("unit"))
+    return _delay_seconds(match.group("amount"), match.group("unit")) or None
 
 
 def _recurrence_values(recurrence: ReminderRecurrence | None) -> tuple[str | None, int | None]:
@@ -535,13 +561,14 @@ def _next_weekly_due(
     return due.timestamp()
 
 
-def _delay_seconds(amount: int, unit: str) -> float:
-    delta = timedelta(minutes=amount) if unit.startswith("minuto") else timedelta(hours=amount)
-    return delta.total_seconds()
+def _delay_seconds(amount: str, unit: str) -> float:
+    unit_seconds = {"segundo": 1.0, "minuto": 60.0, "hora": 3600.0}[unit.removesuffix("s")]
+    return float(NUMBER_WORDS.get(amount) or int(amount)) * unit_seconds
 
 
 def is_reminder_request(text: str) -> bool:
-    return REMINDER_PREFIX_PATTERN.match(_normalize(text)) is not None
+    normalized = _normalize(text)
+    return REMINDER_PREFIX_PATTERN.match(normalized) is not None or TIMER_PATTERN.search(normalized) is not None
 
 
 def is_reminder_list_request(text: str) -> bool:

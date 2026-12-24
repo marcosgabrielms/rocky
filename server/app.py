@@ -29,6 +29,7 @@ from services.commands import (
 from services.conversation import InteractionKind, InteractionMode, is_wake_phrase
 from services.llm import build_llm_client
 from services.realtime_audio import RealtimeAudioService
+from services.reminders import Reminder, build_reminder_speech
 from services.stt import SAMPLE_RATE, TranscriptionResult, transcribe_with_quality as transcribe_audio, validate_wav
 from services.tts import KokoroTTS, LocalResponseSpeaker, RealtimeTTS, get_local_playback_enabled
 from services.audio_queue import AudioProductionStatus
@@ -51,6 +52,8 @@ REALTIME_TTS_DIRECTORY = TTS_DIRECTORY / "realtime"
 REALTIME_LONG_POLL_MAX_MS = 1000
 REALTIME_LONG_POLL_INTERVAL_MS = 50
 LOCAL_USER_ID = "local-user"
+# Gera a voz do lembrete antes da hora, para a síntese não atrasar o aviso.
+REMINDER_PREPARATION_SECONDS = 10
 
 # Variáveis já definidas no ambiente têm prioridade sobre o arquivo local.
 load_dotenv(Path(__file__).parent / ".env", override=False)
@@ -83,6 +86,8 @@ realtime_audio_service = RealtimeAudioService(
     conversation_manager,
     RealtimeTTS(tts_client, REALTIME_TTS_DIRECTORY),
 )
+# Lembrete oferecido ao robô, por interação de áudio, até o ACK confirmar que foi falado.
+offered_reminders: dict[int, Reminder] = {}
 
 
 class TextInteractionPayload(BaseModel):
@@ -501,6 +506,29 @@ def _device_state_direct_decision(
     )
 
 
+@app.get("/reminders/next")
+def get_next_reminder() -> dict[str, bool | int]:
+    """Prepara a fala do lembrete vencido mais antigo; o robô busca quando pode falar."""
+    now = time.time()
+    upcoming = runtime.reminder_service.get_due(now + REMINDER_PREPARATION_SECONDS)
+    if not upcoming:
+        return {"available": False}
+
+    reminder = upcoming[0]
+    interaction_id = next((key for key, offered in offered_reminders.items() if offered == reminder), None)
+    if interaction_id is None or not realtime_audio_service.audio_queue.has_interaction(interaction_id):
+        speech = build_reminder_speech(reminder, now=now)
+        interaction_id = realtime_audio_service.queue_direct_response({"text": speech, "actions": []}, "")
+        if interaction_id is None:
+            return {"available": False}
+        offered_reminders.clear()
+        offered_reminders[interaction_id] = reminder
+        info(f'Lembrete: "{speech}"')
+    if reminder.due_at > time.time():
+        return {"available": False}
+    return {"available": True, "interaction_id": interaction_id}
+
+
 @app.get("/realtime/audio/{interaction_id}/next")
 def get_next_realtime_audio(interaction_id: int, timeout_ms: int = REALTIME_LONG_POLL_MAX_MS):
     timeout_ms = min(max(timeout_ms, 0), REALTIME_LONG_POLL_MAX_MS)
@@ -549,6 +577,11 @@ def acknowledge_realtime_audio(interaction_id: int, sequence: int) -> dict[str, 
     except ValueError as error:
         raise HTTPException(status_code=409, detail="ACK realtime invalido.") from error
     technical(f"[RTD] consumed id={interaction_id} seq={sequence}")
+    reminder = offered_reminders.pop(interaction_id, None)
+    now = time.time()
+    # Se foi adiado ou cancelado depois da oferta, vale o pedido mais recente.
+    if reminder is not None and reminder in runtime.reminder_service.get_due(now):
+        runtime.reminder_service.mark_delivered(reminder.id, now=now)
     return {"status": "consumed", "interaction_id": interaction_id, "sequence": sequence}
 
 

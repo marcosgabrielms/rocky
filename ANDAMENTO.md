@@ -10,6 +10,10 @@ O Koda é desenvolvido na branch `refactor/cloud-brain`, que não será mesclada
 O robô funciona na protoboard: conecta ao Wi-Fi, fala com o servidor e responde por voz.
 O teste de voz de 24 de dezembro passou.
 
+Ao plugar o Koda no USB do PC, `tools/koda_usb.ps1` abre a API minimizada; ao desplugar, fecha depois de um minuto.
+O vigia começa com o Windows e se instala uma vez, com `.\tools\koda_usb.ps1 -Instalar`.
+Ele só reage ao número de série da placa atual: ao trocar a ESP32, troque o número no script.
+
 | Parte | O que é | Onde roda |
 | --- | --- | --- |
 | Cérebro | Gemini, plano gratuito | Internet |
@@ -33,14 +37,34 @@ O teste de voz de 24 de dezembro passou.
 - [x] Pedidos de lembrete mais naturais, inclusive com segundos e "amanhã"
 - [x] Perda de áudio do microfone corrigida: a tela não bloqueia mais a escuta
 - [x] Data e hora atuais informadas ao Gemini
+- [x] Resposta falada e variada quando ele ouve só "Koda"
+- [x] Pedidos longos: até 30 segundos de fala, com pausas de até 1,2 segundo
+- [x] Reconexão sozinha ao Wi-Fi e à API, com falas ao ligar e aviso na tela enquanto procura
+- [x] API abre ao plugar o Koda no USB, inclusive ao replugar rápido
+- [x] Bloco de Notas por voz: "abre o bloco de notas e escreve..." salva a nota em `Documentos\Notas do Koda` e a abre
+
+## Testes de 24 de dezembro
+
+- **No robô, por voz:** Marcos testou a conversa e o Bloco de Notas e aprovou os dois; a voz também foi aprovada.
+- **No robô, pelo USB:** com a API fechada, ela voltou em 8 a 10 segundos depois de plugar; com ela aberta, não abriu outra.
+- **Só em simulação:** a API fechar sozinha depois de um minuto com o Koda desplugado.
+- **Automáticos, no Windows:** 414 testes do servidor passaram; o firmware compilou sem erros nem avisos.
+- **Peso da API no PC:** parada, quase nada; ao responder, cerca de 3 segundos com média de 35% do processador.
+
+## Limites conhecidos
+
+- Ele não ouve enquanto fala, e a API precisa do PC ligado.
+- Um pedido termina depois de 1,2 segundo de silêncio ou ao chegar a 30 segundos.
+- Bloco de Notas: abrir e escrever na mesma frase. O Gemini só cria textos conhecidos, como lista, poema ou mensagem;
+  o resto é escrito como foi ditado. É o único programa que ele pode abrir.
 
 ## Falta fazer
 
 A ordem ainda está em discussão.
 
 - [ ] Confirmar as medidas dos módulos, encomendar a placa, montar e repetir os testes
-- [ ] Tratar queda de Wi-Fi ou do servidor
 - [ ] Concluir o teste físico completo
+- [ ] Gravar o robô de novo: o aviso da tela mudou para "Esperando a API", mas o robô ainda mostra "Procurando no PC"
 - [ ] Atualizar `server/README.md`, que ainda cita o ChatGPT Plan como cérebro padrão
 - [ ] Falar a lista de lembretes: hoje ele diz só a quantidade
 - [ ] Tom sem piada para lembretes importantes, se fizer sentido

@@ -47,6 +47,9 @@ Subir a API com o robô conectado (`KODA_VERBOSE=1` para diagnóstico):
 $env:KODA_VERBOSE=1; .\tools\rocky_launcher.ps1
 ```
 
+API junto com o USB: `.\tools\koda_usb.ps1 -Instalar` (uma vez por PC; `-Desinstalar` desfaz).
+Falas de quando o robô liga: `server/tools/gerar_falas_inicio.py`, depois compilar e gravar.
+
 ## Ambiente
 
 - `server/.env` (ignorado pelo Git): `KODA_LLM_PROVIDER=gemini` e `GEMINI_API_KEY`.

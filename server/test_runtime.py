@@ -3,6 +3,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import app
 from fastapi.testclient import TestClient
@@ -81,7 +82,7 @@ class KodaRuntimeTest(unittest.TestCase):
     def test_fastapi_lifecycle_starts_and_stops_the_reminder_scheduler(self) -> None:
         app.runtime.reminder_scheduler.stop()
 
-        with TestClient(app.app) as client:
+        with patch.object(app, "_warm_up_models"), TestClient(app.app) as client:
             self.assertTrue(app.runtime.reminder_scheduler.is_running)
             self.assertEqual(client.get("/health").status_code, 200)
 

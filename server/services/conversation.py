@@ -34,6 +34,7 @@ from services.long_term_memory import (
     parse_memory_forget_request,
 )
 from services.llm import ConversationMessage, LLMClient, LLMError, SentenceBuffer, StreamingLLMClient
+from services.llm.personality import WAKE_GREETINGS
 from services.notepad import COMPOSE_INSTRUCTION, NotepadRequest, open_notepad, parse_notepad_request
 from services.reminders import (
     ReminderServiceProtocol,
@@ -361,7 +362,7 @@ class ConversationManager:
             technical("[CONVERSATION] attention owner=firmware")
             return (
                 {
-                    "text": text,
+                    "text": random.choice(WAKE_GREETINGS),
                     "interaction_state": "attention",
                     "actions": [expression("attention")],
                 },

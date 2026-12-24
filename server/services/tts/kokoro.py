@@ -1,6 +1,7 @@
 """Adaptador local do Kokoro TTS."""
 
 import wave
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
@@ -21,9 +22,7 @@ class KokoroTTS:
             raise ValueError("O texto para síntese não pode estar vazio.")
 
         with self._lock:
-            if self._kokoro is None:
-                self._kokoro = Kokoro(str(self._model_path), str(self._voices_path))
-            samples, sample_rate = self._kokoro.create(text, voice=self._voice, lang="pt-br")
+            samples, sample_rate = self._create(text)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with wave.open(str(output_path), "wb") as wav_file:
@@ -31,3 +30,9 @@ class KokoroTTS:
             wav_file.setsampwidth(2)
             wav_file.setframerate(sample_rate)
             wav_file.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
+
+    @lru_cache(maxsize=32)  # Falas fixas, como a resposta a "Koda", saem sem esperar a síntese.
+    def _create(self, text: str) -> tuple[np.ndarray, int]:
+        if self._kokoro is None:
+            self._kokoro = Kokoro(str(self._model_path), str(self._voices_path))
+        return self._kokoro.create(text, voice=self._voice, lang="pt-br")

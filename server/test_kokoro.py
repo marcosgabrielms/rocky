@@ -26,6 +26,7 @@ class KokoroTest(unittest.TestCase):
                 pcm = np.frombuffer(wav_file.readframes(3), "<i2")
 
         kokoro_class.assert_called_once()
+        kokoro_class.return_value.create.assert_called_once()  # O texto repetido sai do cache.
         self.assertEqual(pcm.tolist(), [0, 32767, -32767])
 
 

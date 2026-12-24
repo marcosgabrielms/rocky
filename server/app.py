@@ -28,9 +28,10 @@ from services.commands import (
 )
 from services.conversation import InteractionKind, InteractionMode, is_wake_phrase
 from services.llm import build_llm_client
+from services.llm.personality import WAKE_GREETINGS
 from services.realtime_audio import RealtimeAudioService
 from services.reminders import Reminder, build_reminder_speech
-from services.stt import SAMPLE_RATE, TranscriptionResult, transcribe_with_quality as transcribe_audio, validate_wav
+from services.stt import SAMPLE_RATE, TranscriptionResult, get_model, transcribe_with_quality as transcribe_audio, validate_wav
 from services.tts import KokoroTTS, LocalResponseSpeaker, RealtimeTTS, get_local_playback_enabled
 from services.audio_queue import AudioProductionStatus
 from services.latency import latency_metric, latency_scope, mark_latency, report_latency, report_latency_summary
@@ -61,9 +62,23 @@ llm_client = build_llm_client(os.environ)
 runtime = KodaRuntime.create(llm_client)
 
 
+def _warm_up_models() -> None:
+    """Carrega audição e voz antes de aceitar conexões: o robô diz "estou pronto" ao achar a API."""
+    try:
+        info("Carregando audição e voz...")
+        get_model()
+        for greeting in WAKE_GREETINGS:
+            tts_client.synthesize_to_wav(greeting, REALTIME_TTS_DIRECTORY / "warmup.wav")
+        info("Koda pronto.")
+    except Exception as exception:
+        log_error("Falha ao carregar os modelos na inicialização.")
+        technical(f"[WARMUP] error={type(exception).__name__}")
+
+
 @asynccontextmanager
 async def _runtime_lifespan(_: FastAPI):
     """Mantem o scheduler local ativo somente durante a vida da API."""
+    _warm_up_models()
     runtime.reminder_scheduler.start()
     try:
         yield

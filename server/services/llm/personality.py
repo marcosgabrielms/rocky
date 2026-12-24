@@ -29,6 +29,20 @@ Não descreva seu raciocínio interno nem acrescente metatexto ou metacomentári
 Retorne somente a resposta apropriada para ser falada.
 Exemplo: Quem criou o Linux? → Linux foi criado por Linus Torvalds em 1991."""
 
+# Resposta falada quando o usuário diz só "Koda". Sem aspas: o firmware lê o JSON de forma simples.
+WAKE_GREETINGS = (
+    "Diga, o que você quer?",
+    "Fala, tô ouvindo.",
+    "Oi. O que foi dessa vez?",
+    "Pois não, chefe.",
+    "Chamou? Então fala.",
+    "Opa, qual é a missão?",
+    "Lá vem. Pode falar.",
+    "Tô aqui, sou todo microfone.",
+    "Manda, que hoje eu tô bonzinho.",
+    "Presente. Infelizmente.",
+)
+
 
 def build_system_prompt(now: datetime | None = None) -> str:
     """O modelo não conhece a data; sem ela, chuta o dia da semana."""

@@ -20,6 +20,7 @@ from services.conversation import (
 )
 from services.command_session import CommandSession
 from services.llm import ConversationMessage, LLMError, LLMResult, OpenRouterLLMClient
+from services.llm.personality import WAKE_GREETINGS
 from services.latency import LatencyTrace, latency_scope
 
 
@@ -73,6 +74,7 @@ class ConversationTest(unittest.TestCase):
 
         self.assertEqual(response["interaction_state"], "attention")
         self.assertEqual(response["actions"], [{"type": "expression", "value": "attention"}])
+        self.assertIn(response["text"], WAKE_GREETINGS)
 
     def assert_not_wake(self, text: str) -> None:
         response = self.conversation.build_response(text, "idle-test")

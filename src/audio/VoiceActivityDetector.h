@@ -10,9 +10,11 @@ public:
     static constexpr float THRESHOLD_OFF = 12000.0F;
     static constexpr uint32_t ATTACK_TIME_MS = 100;
     static constexpr uint32_t RELEASE_TIME_MS = 450;
+    // Em pedidos, tolera a pausa para pensar entre uma frase e outra.
+    static constexpr uint32_t LONG_RELEASE_TIME_MS = 1200;
 
     void begin();
-    bool update(float rms);
+    bool update(float rms, uint32_t releaseTimeMs = RELEASE_TIME_MS);
 
     bool isSpeaking() const;
     bool isStartingSpeech() const;

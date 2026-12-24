@@ -9,7 +9,7 @@ void VoiceActivityDetector::begin()
     speechEnded = false;
 }
 
-bool VoiceActivityDetector::update(float rms)
+bool VoiceActivityDetector::update(float rms, uint32_t releaseTimeMs)
 {
     level = rms;
     const uint32_t now = millis();
@@ -55,7 +55,7 @@ bool VoiceActivityDetector::update(float rms)
             break;
         }
 
-        if (now - stateStartedAt >= RELEASE_TIME_MS)
+        if (now - stateStartedAt >= releaseTimeMs)
         {
             state = State::Silence;
             speechEnded = true;

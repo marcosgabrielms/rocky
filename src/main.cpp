@@ -41,6 +41,8 @@ constexpr uint32_t MIC_REPORT_INTERVAL_MS = 250;
 constexpr uint32_t HEALTH_CHECK_DELAY_MS = 500;
 constexpr uint32_t ATTENTION_TIMEOUT_MS = 6000;
 constexpr uint32_t REMINDER_POLL_INTERVAL_MS = 2000;
+// Acima da duracao de um "Koda" sozinho: a chamada responde rapido e o pedido longo ganha a pausa maior.
+constexpr uint32_t LONG_SPEECH_MS = 2000;
 constexpr uint32_t NO_REMINDER = UINT32_MAX;
 constexpr bool SERIAL_VERBOSE_AUDIO = false;
 constexpr bool MIC_DIAGNOSTIC_MODE = false;
@@ -996,7 +998,10 @@ void processMicrophoneSamples(const int32_t* samples, size_t sampleCount)
     accumulateMicrophoneSamples(samples, sampleCount);
     const uint32_t frameAt = millis();
     speechCapture.pushSamples(samples, sampleCount);
-    voiceActivityDetector.update(rms);
+    const bool longSpeech = capturedPostWakeCommand || speechCapture.getDurationMs() >= LONG_SPEECH_MS;
+    voiceActivityDetector.update(rms, speechCapture.isCapturing() && longSpeech
+                                          ? VoiceActivityDetector::LONG_RELEASE_TIME_MS
+                                          : VoiceActivityDetector::RELEASE_TIME_MS);
     if constexpr (ATTENTION_VAD_DIAGNOSTICS)
         attentionVadDiagnostics.observeBlock(voiceActivityDetector, millis());
 

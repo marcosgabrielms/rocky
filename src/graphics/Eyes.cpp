@@ -50,7 +50,7 @@ void Eyes::update(uint32_t now)
                              blinkAmount != targetBlinkAmount ||
                              heightOffset != targetHeightOffset;
 
-    if ((!redrawRequested && !isAnimating) || now - lastDraw < FRAME_INTERVAL_MS)
+    if ((!redrawRequested && !isAnimating) || now - lastDraw < FRAME_INTERVAL_MS || display.isBusy())
         return;
 
     draw();

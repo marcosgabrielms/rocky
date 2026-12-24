@@ -15,17 +15,37 @@ bool Display::begin()
     oled.clearDisplay();
     oled.display();
 
-    return true;
+    return xTaskCreatePinnedToCore(sendFrames, "display", 4096, this, 1, &sendTask, 0) == pdPASS;
 }
 
 void Display::clear()
 {
+    // O quadro em envio usa o mesmo buffer; desenhar por cima dele causaria cintilacao.
+    while (busy)
+        vTaskDelay(1);
     oled.clearDisplay();
 }
 
 void Display::show()
 {
-    oled.display();
+    busy = true;
+    xTaskNotifyGive(sendTask);
+}
+
+bool Display::isBusy() const
+{
+    return busy;
+}
+
+void Display::sendFrames(void* context)
+{
+    Display& self = *static_cast<Display*>(context);
+    while (true)
+    {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        self.oled.display();
+        self.busy = false;
+    }
 }
 
 void Display::fillRoundRect(int16_t x,

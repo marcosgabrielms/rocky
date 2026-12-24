@@ -25,7 +25,7 @@ public:
     };
 
     static constexpr uint32_t SAMPLE_RATE = 16000;
-    static constexpr uint32_t MAX_SPEECH_DURATION_MS = 4000;
+    static constexpr uint32_t MAX_SPEECH_DURATION_MS = 8000;
     static constexpr uint32_t PRE_SPEECH_DURATION_MS = 280;
     static constexpr size_t MAX_SAMPLES = SAMPLE_RATE * MAX_SPEECH_DURATION_MS / 1000;
     static constexpr size_t PRE_BUFFER_SAMPLES = SAMPLE_RATE * PRE_SPEECH_DURATION_MS / 1000;

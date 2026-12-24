@@ -14,7 +14,7 @@ O teste de voz de 24 de dezembro passou.
 | --- | --- | --- |
 | Cérebro | Gemini, plano gratuito | Internet |
 | Ouvido | faster-whisper `small` | PC |
-| Voz | Piper `pt_BR-jeff-medium` | PC |
+| Voz | Kokoro `pm_santa` | PC |
 | Corpo | ESP32-S3, INMP441, MAX98357A e OLED SSD1306 | Robô |
 
 ## Feito
@@ -27,18 +27,23 @@ O teste de voz de 24 de dezembro passou.
 - [x] Cérebro Gemini, com modelos de reserva
 - [x] Ambiente refeito depois da formatação do PC: firmware compilado e gravado, 390 testes do servidor passando
 - [x] Projeto da placa (PCB) v1.1, ainda não fabricada; os arquivos ainda não estão neste repositório
+- [x] Voz nova, Kokoro `pm_santa`, aprovada no robô
+- [x] Chiado durante a fala resolvido com a troca da voz e da conversão do áudio para 32 kHz
+- [x] Lembretes falados na hora marcada, com frases bem-humoradas; testados no robô em 24 de dezembro
+- [x] Pedidos de lembrete mais naturais, inclusive com segundos e "amanhã"
+- [x] Perda de áudio do microfone corrigida: a tela não bloqueia mais a escuta
+- [x] Data e hora atuais informadas ao Gemini
 
 ## Falta fazer
 
 A ordem ainda está em discussão.
 
-- [ ] Falar o lembrete na hora marcada: o servidor encontra o lembrete vencido, mas ainda não consegue iniciar uma fala no robô
-- [ ] Melhorar o sotaque da voz
-- [ ] Descobrir a causa do leve chiado no alto-falante e corrigir
 - [ ] Confirmar as medidas dos módulos, encomendar a placa, montar e repetir os testes
 - [ ] Tratar queda de Wi-Fi ou do servidor
 - [ ] Concluir o teste físico completo
 - [ ] Atualizar `server/README.md`, que ainda cita o ChatGPT Plan como cérebro padrão
+- [ ] Falar a lista de lembretes: hoje ele diz só a quantidade
+- [ ] Tom sem piada para lembretes importantes, se fizer sentido
 
 Para depois: movimento com servos e app Android.
 

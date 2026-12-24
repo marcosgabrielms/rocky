@@ -1,12 +1,14 @@
 """Orquestra a síntese de respostas do Rocky e o playback local opcional."""
 
-import audioop
 import os
 import struct
 import wave
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+
+import av
+import numpy as np
 
 from models.actions import BackendResponse
 from services.tts.base import TTSClient
@@ -115,17 +117,16 @@ def resample_wav(wav_path: Path, target_sample_rate: int) -> None:
         pcm_data = wav_file.readframes(wav_file.getnframes())
 
     if compression != "NONE" or sample_width != 2 or channels != 1:
-        raise ValueError("O WAV do Piper deve ser PCM mono de 16 bits.")
+        raise ValueError("O WAV da voz deve ser PCM mono de 16 bits.")
     if source_sample_rate == target_sample_rate:
         return
 
-    resampled_data, _ = audioop.ratecv(
-        pcm_data,
-        sample_width,
-        channels,
-        source_sample_rate,
-        target_sample_rate,
-        None,
+    # Interpolação linear deixaria um chiado acima da banda original, só durante a fala.
+    frame = av.AudioFrame.from_ndarray(np.frombuffer(pcm_data, "<i2")[None], format="s16", layout="mono")
+    frame.sample_rate = source_sample_rate
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=target_sample_rate)
+    resampled_data = b"".join(
+        output.to_ndarray().tobytes() for output in (*resampler.resample(frame), *resampler.resample(None))
     )
     with wave.open(str(wav_path), "wb") as wav_file:
         wav_file.setnchannels(channels)

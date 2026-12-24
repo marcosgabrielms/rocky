@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+import numpy as np
+
 from services.tts.response_speaker import SUPPORTED_SAMPLE_RATE, resample_wav
 
 
@@ -37,6 +39,26 @@ class TtsResampleTest(TestCase):
         expected_frames = SOURCE_FRAME_COUNT * SUPPORTED_SAMPLE_RATE / SOURCE_SAMPLE_RATE
         self.assertLessEqual(abs(output_frames - expected_frames), 2)
         self.assertAlmostEqual(output_duration, 1.0, places=3)
+
+    def test_resample_adds_no_noise_above_source_band(self) -> None:
+        with TemporaryDirectory() as directory:
+            wav_path = Path(directory) / "source.wav"
+            tone = np.sin(2 * np.pi * 8000 * np.arange(24000) / 24000) * 16000
+            with wave.open(str(wav_path), "wb") as wav_file:
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(24000)
+                wav_file.writeframes(tone.astype("<i2").tobytes())
+
+            resample_wav(wav_path, SUPPORTED_SAMPLE_RATE)
+
+            with wave.open(str(wav_path), "rb") as wav_file:
+                samples = np.frombuffer(wav_file.readframes(wav_file.getnframes()), "<i2")
+
+        middle = samples[4000:-4000] * np.hanning(len(samples) - 8000)
+        power = np.abs(np.fft.rfft(middle)) ** 2
+        frequencies = np.fft.rfftfreq(len(middle), 1 / SUPPORTED_SAMPLE_RATE)
+        self.assertLess(power[frequencies > 12500].sum() / power.sum(), 1e-5)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ python-multipart==0.0.32
 faster-whisper==1.2.1
 tzdata==2026.3
 piper-tts==1.7.0
+av==18.1.1
 openai==3.26.0
 google-genai==2.33.0
 python-dotenv==1.2.3

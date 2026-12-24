@@ -30,7 +30,7 @@ from services.conversation import InteractionKind, InteractionMode, is_wake_phra
 from services.llm import build_llm_client
 from services.realtime_audio import RealtimeAudioService
 from services.stt import SAMPLE_RATE, TranscriptionResult, transcribe_with_quality as transcribe_audio, validate_wav
-from services.tts import LocalResponseSpeaker, PiperTTS, RealtimeTTS, get_local_playback_enabled
+from services.tts import KokoroTTS, LocalResponseSpeaker, RealtimeTTS, get_local_playback_enabled
 from services.audio_queue import AudioProductionStatus
 from services.latency import latency_metric, latency_scope, mark_latency, report_latency, report_latency_summary
 from services.runtime_log import error as log_error, info, technical
@@ -43,7 +43,9 @@ EXPECTED_CONTENT_TYPE = "audio/wav"
 DATASET_DIRECTORY = Path(__file__).parent / "dataset"
 CALIBRATION_DIRECTORY = Path(__file__).parent / "calibration"
 TTS_DIRECTORY = Path(__file__).parent / "local" / "tts"
-TTS_MODEL_PATH = TTS_DIRECTORY / "voices" / "pt_BR-jeff-medium.onnx"
+TTS_MODEL_PATH = TTS_DIRECTORY / "voices" / "kokoro-v1.0.onnx"
+TTS_VOICES_PATH = TTS_DIRECTORY / "voices" / "kokoro-voices.npz"
+TTS_VOICE = "pm_santa"
 TTS_OUTPUT_PATH = TTS_DIRECTORY / "rocky_response.wav"
 REALTIME_TTS_DIRECTORY = TTS_DIRECTORY / "realtime"
 REALTIME_LONG_POLL_MAX_MS = 1000
@@ -71,7 +73,7 @@ conversation_manager = runtime.conversation_manager
 conversation_core_adapter = runtime.conversation_core_adapter
 command_session = runtime.command_session
 interaction_service = runtime.interaction_service
-tts_client = PiperTTS(TTS_MODEL_PATH)
+tts_client = KokoroTTS(TTS_MODEL_PATH, TTS_VOICES_PATH, TTS_VOICE)
 response_speaker = LocalResponseSpeaker(
     tts_client,
     TTS_OUTPUT_PATH,

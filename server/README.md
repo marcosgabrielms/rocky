@@ -42,7 +42,7 @@ O ambiente virtual continua ignorado pelo Git. Nenhum segredo entra nos manifest
 - Falha antes de áudio útil sintetiza uma mensagem local de indisponibilidade.
   Se já houve áudio útil, adiciona uma única mensagem de resposta interrompida.
   Esses WAVs ficam disponíveis na fila antes do status `failed`, sem nova LLM.
-  Se Piper também falhar, finaliza sem áudio e o firmware retorna a IDLE.
+  Se a voz também falhar, finaliza sem áudio e o firmware retorna a IDLE.
 - Nova interação limpa as anteriores sem progresso por 300 s, inclusive
   produtores órfãos e WAVs pendentes, somente no diretório realtime protegido.
   Não há scheduler. WAV parcial de síntese com erro também é removido.
@@ -53,11 +53,11 @@ O ambiente virtual continua ignorado pelo Git. Nenhum segredo entra nos manifest
   numérico no final do chunk aguarda lookahead ou fim do stream. `<think>`
   permanece agrupado até poder ser removido pelo sanitizer, inclusive em chunks.
   Respostas numéricas como `Resposta: 42.` e `42.` continuam faláveis.
-- Uma instância lazy de `PiperTTS`, protegida por lock, atende os dois caminhos.
-  Whisper (`get_model`, cache) e Piper (`_get_voice`) ainda carregam no primeiro
+- Uma instância lazy de `KokoroTTS`, protegida por lock, atende os dois caminhos.
+  Whisper (`get_model`, cache) e Kokoro ainda carregam no primeiro
   uso; nenhum warm-up foi adicionado sem medição de cold start.
 
-Validação automatizada (sem LLM/Whisper/Piper reais ou playback):
+Validação automatizada (sem LLM/Whisper/voz reais ou playback):
 
 ```powershell
 cd server
@@ -69,7 +69,7 @@ cd server
 Teste físico posterior, com flash manual: fala comum deve manter IDLE; `Koda`
 deve abrir Attention por 6 s; testar `Koda, que horas são?` e `Koda, quem criou
 o Linux?`. Em seguida simular backend indisponível e interrupção da rede durante
-a resposta. Confirmar mensagem local quando o transporte/Piper permitir e retorno
+a resposta. Confirmar mensagem local quando o transporte/voz permitir e retorno
 controlado a IDLE em erro, sem espera infinita. Validação física não concluída.
 
 Pendências fora desta rodada: resiliência Wi-Fi/backend no boot, autenticação,
@@ -225,7 +225,7 @@ apenas um indicador de espera por dispositivo para compatibilidade, sem timer;
 eles precisam enviar o header para comunicar corretamente um timeout fisico.
 O relogio do backend continua sendo usado para o TTL de contexto, nao ATTENTION.
 
-`SpeechTextSanitizer` limpa localmente sentencas antes do Piper, tanto no
+`SpeechTextSanitizer` limpa localmente sentencas antes da voz, tanto no
 streaming quanto na resposta sincrona. Remove Markdown, URLs, codigo cercado
 e labels estruturais, preservando palavras legitimas e o texto original da
 resposta/contexto. Nao resume nem trunca o conteudo. SentenceBuffer continua

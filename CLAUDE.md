@@ -54,8 +54,11 @@ $env:KODA_VERBOSE=1; .\tools\rocky_launcher.ps1
 - LLM no plano gratuito do Gemini, com reserva:
   `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemma-4-31b-it`.
 - `src/config/WifiConfig.h` é local (copiar de `WifiConfig.example.h`).
-- Voz do Piper em `server/local/tts/voices/pt_BR-jeff-medium.onnx` (+ `.onnx.json`),
-  baixada de `rhasspy/piper-voices`; não versionada.
+- Voz: Kokoro `pm_santa`. Em `server/local/tts/voices/`, não versionados:
+  `kokoro-v1.0.onnx` (`onnx/model.onnx` de `onnx-community/Kokoro-82M-v1.0-ONNX`) e
+  `kokoro-voices.npz` (`voices/pm_santa.bin` do mesmo repositório, convertido com
+  `np.savez(destino, pm_santa=np.fromfile(origem, "<f4").reshape(-1, 1, 256))`).
+  O Piper (`pt_BR-jeff-medium`) ficou só no `voice_lab` e nos smoke tests.
 - Firmware usa a plataforma pioarduino (Arduino-ESP32 3.x, exigido por `ESP_I2S.h`).
   No VS Code, manter só a extensão pioarduino; a PlatformIO IDE oficial reescreve
   `.vscode/extensions.json`. Windows precisa de `LongPathsEnabled=1`.

@@ -1,4 +1,7 @@
-﻿$ErrorActionPreference = "Stop"
+﻿# -Auto: abre sem perguntar e sem exigir o USB; o robô procura a API pelo Wi-Fi.
+param([switch]$Auto)
+
+$ErrorActionPreference = "Stop"
 
 $rockyDeviceId = "VID_1A86&PID_55D3"
 $serverPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\server"))
@@ -6,33 +9,35 @@ $pythonPath = Join-Path $serverPath ".venv\Scripts\python.exe"
 $verboseValue = ([string]$env:KODA_VERBOSE).Trim().ToLowerInvariant()
 $verboseEnabled = @("1", "true", "yes", "on").Contains($verboseValue)
 
-try {
-    $rockyDevice = Get-PnpDevice -PresentOnly |
-        Where-Object { $_.InstanceId -like "*$rockyDeviceId*" } |
-        Select-Object -First 1
-}
-catch {
-    Write-Host "Não foi possível verificar os dispositivos USB do Rocky."
-    exit 1
-}
-
-if ($null -eq $rockyDevice) {
-    Write-Host "Rocky não conectado. Conecte o USB-Enhanced-SERIAL CH343 e tente novamente."
-    exit 0
-}
-
-do {
-    $answer = Read-Host "Rocky conectado. Deseja iniciar a API do Koda? [S/N]"
-    switch ($answer.Trim().ToUpperInvariant()) {
-        "S" { $startApi = $true }
-        "N" { $startApi = $false }
-        default { Write-Host "Resposta inválida. Digite S ou N." }
+if (-not $Auto) {
+    try {
+        $rockyDevice = Get-PnpDevice -PresentOnly |
+            Where-Object { $_.InstanceId -like "*$rockyDeviceId*" } |
+            Select-Object -First 1
     }
-} while ($null -eq $startApi)
+    catch {
+        Write-Host "Não foi possível verificar os dispositivos USB do Rocky."
+        exit 1
+    }
 
-if (-not $startApi) {
-    Write-Host "Inicialização cancelada."
-    exit 0
+    if ($null -eq $rockyDevice) {
+        Write-Host "Rocky não conectado. Conecte o USB-Enhanced-SERIAL CH343 e tente novamente."
+        exit 0
+    }
+
+    do {
+        $answer = Read-Host "Rocky conectado. Deseja iniciar a API do Koda? [S/N]"
+        switch ($answer.Trim().ToUpperInvariant()) {
+            "S" { $startApi = $true }
+            "N" { $startApi = $false }
+            default { Write-Host "Resposta inválida. Digite S ou N." }
+        }
+    } while ($null -eq $startApi)
+
+    if (-not $startApi) {
+        Write-Host "Inicialização cancelada."
+        exit 0
+    }
 }
 
 if (-not (Test-Path -LiteralPath $serverPath)) {
@@ -88,6 +93,7 @@ try {
         Write-Host "[KODA] A API não foi iniciada: KODA_LLM_PROVIDER inválido ($llmProvider)."
         exit 1
     }
+    $Host.UI.RawUI.WindowTitle = "Koda API"
     Write-Host "[KODA] Iniciando backend..."
     $uvicornArguments = @("-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000")
     if (-not $verboseEnabled) {

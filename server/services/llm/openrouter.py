@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from services.llm.base import ConversationMessage, LLMError, LLMResult
-from services.llm.personality import ROCKY_SYSTEM_PROMPT
+from services.llm.personality import build_system_prompt
 from services.latency import mark_latency
 from services.runtime_log import error as log_error, technical
 
@@ -211,7 +211,7 @@ class OpenRouterLLMClient:
     def _build_messages(
         message: str, context: Sequence[ConversationMessage] | None
     ) -> list[dict[str, str]]:
-        messages = [{"role": "system", "content": ROCKY_SYSTEM_PROMPT}]
+        messages = [{"role": "system", "content": build_system_prompt()}]
         messages.extend({"role": item.role, "content": item.content} for item in context or ())
         messages.append({"role": "user", "content": message})
         return messages

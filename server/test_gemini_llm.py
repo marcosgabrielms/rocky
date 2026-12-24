@@ -4,6 +4,7 @@ import io
 import os
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -23,7 +24,7 @@ from services.llm.factory import (
     selected_provider,
 )
 from services.llm.gemini import DEFAULT_MODEL, REQUEST_TIMEOUT_MS
-from services.llm.personality import ROCKY_SYSTEM_PROMPT
+from services.llm.personality import ROCKY_SYSTEM_PROMPT, build_system_prompt
 
 
 def _chunk(*texts, thought=False, usage=None):
@@ -100,8 +101,15 @@ class GeminiLLMClientTest(unittest.TestCase):
         self.assertEqual(factory.calls, [{"api_key": "key", "http_options": {"timeout": REQUEST_TIMEOUT_MS}}])
         kwargs = factory.generate.call_args.kwargs
         self.assertEqual(kwargs["model"], DEFAULT_MODEL)
-        self.assertEqual(kwargs["config"], {"system_instruction": ROCKY_SYSTEM_PROMPT})
+        self.assertEqual(set(kwargs["config"]), {"system_instruction"})
+        self.assertTrue(kwargs["config"]["system_instruction"].startswith(ROCKY_SYSTEM_PROMPT + "\nAgora é "))
         self.assertEqual(kwargs["contents"], [{"role": "user", "parts": [{"text": "Olá"}]}])
+
+    def test_prompt_tells_today_and_tomorrow(self) -> None:
+        self.assertTrue(build_system_prompt(datetime(2026, 12, 24, 19, 30)).endswith(
+            "Agora é quinta-feira, 24/12/2026, 19:30. Amanhã será sexta-feira."
+        ))
+        self.assertTrue(build_system_prompt(datetime(2026, 12, 27, 8, 5)).endswith("Amanhã será segunda-feira."))
 
     def test_maps_roles_and_moves_system_context_into_instruction(self) -> None:
         factory = ClientFactory([_chunk("ok")])
@@ -115,9 +123,9 @@ class GeminiLLMClientTest(unittest.TestCase):
         self._stream(client, "e aí?", context)
 
         kwargs = factory.generate.call_args.kwargs
-        self.assertEqual(
-            kwargs["config"]["system_instruction"], ROCKY_SYSTEM_PROMPT + "\n\nMemória: gosta de café."
-        )
+        instruction = kwargs["config"]["system_instruction"]
+        self.assertTrue(instruction.startswith(ROCKY_SYSTEM_PROMPT))
+        self.assertTrue(instruction.endswith("\n\nMemória: gosta de café."))
         self.assertEqual(
             [item["role"] for item in kwargs["contents"]], ["user", "model", "user"]
         )

@@ -102,7 +102,7 @@ class ChatGPTPlanLLMClientTest(unittest.TestCase):
         request = factory.client.responses.create.call_args.kwargs
         self.assertEqual(set(request), {"model", "instructions", "input", "store", "stream"})
         self.assertEqual(request["model"], DEFAULT_MODEL)
-        self.assertEqual(request["instructions"], ROCKY_SYSTEM_PROMPT)
+        self.assertTrue(request["instructions"].startswith(ROCKY_SYSTEM_PROMPT))
         self.assertEqual(request["input"], [
             {"role": "user", "content": "Pergunta anterior"},
             {"role": "assistant", "content": "Resposta anterior"},

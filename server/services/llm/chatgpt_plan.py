@@ -7,7 +7,7 @@ from openai import OpenAI
 
 from services.auth import AuthError, ChatGPTSession
 from services.llm.base import ConversationMessage, LLMError, LLMResult
-from services.llm.personality import ROCKY_SYSTEM_PROMPT
+from services.llm.personality import build_system_prompt
 from services.runtime_log import error as log_error, info, technical
 
 
@@ -90,7 +90,7 @@ class ChatGPTPlanLLMClient:
         input_items.append({"role": "user", "content": message})
         return {
             "model": self._model,
-            "instructions": ROCKY_SYSTEM_PROMPT,
+            "instructions": build_system_prompt(),
             "input": input_items,
             "store": False,
             "stream": True,

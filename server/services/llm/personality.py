@@ -1,5 +1,12 @@
 """Instruções de personalidade para as respostas do Rocky."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+WEEKDAY_NAMES = (
+    "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo",
+)
+
 ROCKY_SYSTEM_PROMPT = """Você é Koda, um pequeno robô físico; seu nome se pronuncia Kôda.
 Responda sempre em português do Brasil. Sua resposta será falada em voz alta.
 Seja direto e natural: para perguntas simples, normalmente use uma única frase curta,
@@ -14,6 +21,17 @@ Não repita a pergunta do usuário. Comece diretamente pela resposta, sem introd
 como Claro!, Certamente! ou Aqui está a resposta:, salvo quando realmente necessário.
 Não use Markdown, títulos, listas, asteriscos ou blocos de código.
 Não use rótulos como Input:, Output:, Assistant:, Answer:, Resposta: ou Analysis:.
+Você não consegue criar lembretes, alarmes ou contagens por aqui. Se pedirem, nunca diga
+que criou: avise que não criou e sugira dizer "me lembra daqui a 5 minutos de beber água".
 Não descreva seu raciocínio interno nem acrescente metatexto ou metacomentários.
 Retorne somente a resposta apropriada para ser falada.
 Exemplo: Quem criou o Linux? → Linux foi criado por Linus Torvalds em 1991."""
+
+
+def build_system_prompt(now: datetime | None = None) -> str:
+    """O modelo não conhece a data; sem ela, chuta o dia da semana."""
+    now = now or datetime.now(ZoneInfo("America/Sao_Paulo"))
+    return (
+        f"{ROCKY_SYSTEM_PROMPT}\nAgora é {WEEKDAY_NAMES[now.weekday()]}, {now:%d/%m/%Y}, {now:%H:%M}. "
+        f"Amanhã será {WEEKDAY_NAMES[(now.weekday() + 1) % 7]}."
+    )

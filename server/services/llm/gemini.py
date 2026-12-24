@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 from services.llm.base import ConversationMessage, LLMError, LLMResult
-from services.llm.personality import ROCKY_SYSTEM_PROMPT
+from services.llm.personality import build_system_prompt
 from services.runtime_log import error as log_error, info, technical
 
 
@@ -88,7 +88,7 @@ class GeminiLLMClient:
         message: str, context: Sequence[ConversationMessage] | None
     ) -> tuple[str, list[dict[str, Any]]]:
         """Gemini só aceita user/model no histórico; system vai para a instrução."""
-        system_parts = [ROCKY_SYSTEM_PROMPT]
+        system_parts = [build_system_prompt()]
         contents: list[dict[str, Any]] = []
         for item in context or ():
             if item.role == "system":

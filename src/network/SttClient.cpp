@@ -111,40 +111,6 @@ bool SttClient::checkHealth()
     return statusCode == 200 && isHealthyResponse(body);
 }
 
-bool SttClient::transcribe(const int16_t* pcm16, size_t pcmByteCount, BackendResponse& response,
-                          bool postWakeCommand, bool deviceSleeping)
-{
-    WiFiClient client;
-    client.setTimeout(HTTP_TIMEOUT_MS);
-
-    Serial.println("[STT] sending speech...");
-    if (!client.connect(STT_SERVER_HOST, STT_SERVER_PORT) ||
-        !sendMultipartRequest(client, pcm16, pcmByteCount, postWakeCommand, deviceSleeping))
-    {
-        Serial.println("[STT] error=connection");
-        client.stop();
-        return false;
-    }
-
-    const int statusCode = readStatusCode(client);
-    const String body = readResponseBody(client);
-    client.stop();
-
-    if (statusCode != 200)
-    {
-        Serial.printf("[STT] HTTP error=%d\n", statusCode);
-        return false;
-    }
-
-    if (!extractBackendResponse(body, response))
-    {
-        return false;
-    }
-
-    Serial.println("[STT] HTTP 200");
-    return true;
-}
-
 bool SttClient::transcribeRealtime(const int16_t* pcm16, size_t pcmByteCount, RealtimeResponse& response,
                                   bool postWakeCommand, bool deviceSleeping)
 {
@@ -555,54 +521,6 @@ bool SttClient::sendGetRequest(WiFiClient& client) const
         STT_SERVER_PORT,
         DEVICE_ID);
     return written > 0;
-}
-
-bool SttClient::sendMultipartRequest(WiFiClient& client,
-                                     const int16_t* pcm16,
-                                     size_t pcmByteCount, bool postWakeCommand, bool deviceSleeping) const
-{
-    const size_t contentLength = sizeof(MULTIPART_PREFIX) - 1 + WAV_HEADER_SIZE + pcmByteCount +
-                                 sizeof(MULTIPART_SUFFIX) - 1;
-    const int headerWritten = client.printf(
-        "POST /transcribe HTTP/1.1\r\n"
-        "Host: %s:%u\r\n"
-        "X-Rocky-Device: %s\r\n"
-        "X-Rocky-Interaction-Mode: %s\r\n"
-        "X-Rocky-Device-State: %s\r\n"
-        "Content-Type: multipart/form-data; boundary=%s\r\n"
-        "Content-Length: %u\r\n"
-        "Connection: close\r\n\r\n",
-        STT_SERVER_HOST,
-        STT_SERVER_PORT,
-        DEVICE_ID,
-        postWakeCommand ? "command" : "wake",
-        deviceSleeping ? "sleeping" : "active",
-        MULTIPART_BOUNDARY,
-        static_cast<unsigned>(contentLength));
-    if (headerWritten <= 0 ||
-        !writeAll(client,
-                  reinterpret_cast<const uint8_t*>(MULTIPART_PREFIX),
-                  sizeof(MULTIPART_PREFIX) - 1))
-    {
-        return false;
-    }
-
-    uint8_t wavHeader[WAV_HEADER_SIZE]{};
-    createWavHeader(wavHeader, pcmByteCount);
-    if (!writeAll(client, wavHeader, sizeof(wavHeader)))
-        return false;
-
-    const uint8_t* const pcmBytes = reinterpret_cast<const uint8_t*>(pcm16);
-    for (size_t offset = 0; offset < pcmByteCount; offset += PCM_WRITE_CHUNK_BYTES)
-    {
-        const size_t chunkSize = min(PCM_WRITE_CHUNK_BYTES, pcmByteCount - offset);
-        if (!writeAll(client, pcmBytes + offset, chunkSize))
-            return false;
-    }
-
-    return writeAll(client,
-                    reinterpret_cast<const uint8_t*>(MULTIPART_SUFFIX),
-                    sizeof(MULTIPART_SUFFIX) - 1);
 }
 
 bool SttClient::sendRealtimeMultipartRequest(WiFiClient& client,

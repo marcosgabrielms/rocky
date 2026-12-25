@@ -18,13 +18,6 @@ public:
         Waking
     };
 
-    enum class Mood : uint8_t
-    {
-        Neutral,
-        Happy,
-        Angry
-    };
-
     explicit Eyes(Display& display);
 
     void begin(uint32_t now);
@@ -39,7 +32,6 @@ public:
     void setGazeOffset(int16_t x, int16_t y);
     void setBlinking(bool blinking);
     void setVisualState(VisualState state, bool showConfirmation = true);
-    void setMood(Mood mood);
     void setHeightOffset(int16_t offset);
 
     struct EyeConfig
@@ -75,7 +67,6 @@ private:
 
     Display& display;
     VisualState visualState = VisualState::Idle;
-    Mood mood = Mood::Neutral;
     float gazeX = 0.0F;
     float gazeY = 0.0F;
     float targetGazeX = 0.0F;

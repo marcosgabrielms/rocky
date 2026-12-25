@@ -11,7 +11,6 @@ bool SpeechCapture::begin()
     if (samples == nullptr)
         samples = static_cast<int16_t*>(ps_malloc(MAX_SAMPLES * sizeof(int16_t)));
 
-    psramAllocated = samples != nullptr;
     sampleCount = 0;
     preBufferCount = 0;
     preBufferWriteIndex = 0;
@@ -25,7 +24,7 @@ bool SpeechCapture::begin()
     captureSampleLimit = MAX_SAMPLES;
     resetCaptureMetrics();
 
-    return psramAllocated;
+    return samples != nullptr;
 }
 
 void SpeechCapture::pushSamples(const int32_t* input, size_t inputCount)
@@ -81,11 +80,6 @@ bool SpeechCapture::isCapturing() const
     return capturing;
 }
 
-bool SpeechCapture::isSegmentReady() const
-{
-    return segmentReady;
-}
-
 bool SpeechCapture::consumeCompleted()
 {
     const bool event = completed;
@@ -126,11 +120,6 @@ const SpeechCapture::Pcm16Metrics& SpeechCapture::getMetrics() const
 const SpeechCapture::Raw24Metrics& SpeechCapture::getRaw24Metrics() const
 {
     return raw24Metrics;
-}
-
-bool SpeechCapture::usesPsram() const
-{
-    return psramAllocated;
 }
 
 void SpeechCapture::pushPreBufferSamples(const int32_t* input, size_t inputCount)

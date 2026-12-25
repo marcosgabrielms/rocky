@@ -37,7 +37,6 @@ public:
     void finish();
 
     bool isCapturing() const;
-    bool isSegmentReady() const;
     bool consumeCompleted();
     bool wasLimited() const;
     size_t getSampleCount() const;
@@ -46,7 +45,6 @@ public:
     const int16_t* getPcm16() const;
     const Pcm16Metrics& getMetrics() const;
     const Raw24Metrics& getRaw24Metrics() const;
-    bool usesPsram() const;
 
 private:
     int16_t* samples = nullptr;
@@ -61,7 +59,6 @@ private:
     bool completed = false;
     bool limitReached = false;
     bool fixedDurationCapture = false;
-    bool psramAllocated = false;
     size_t captureSampleLimit = MAX_SAMPLES;
     int64_t raw24Sum = 0;
     uint64_t raw24SumOfSquares = 0;

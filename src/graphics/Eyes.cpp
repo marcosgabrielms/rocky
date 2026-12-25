@@ -133,12 +133,6 @@ void Eyes::setVisualState(VisualState newState, bool showConfirmation)
     redrawRequested = true;
 }
 
-void Eyes::setMood(Mood newMood)
-{
-    mood = newMood;
-    redrawRequested = true;
-}
-
 void Eyes::setHeightOffset(int16_t offset)
 {
     targetHeightOffset = static_cast<float>(offset);
@@ -228,10 +222,5 @@ float Eyes::approach(float current, float target, float maximumStep)
 
 int16_t Eyes::cornerRadius(int16_t height, int16_t width) const
 {
-    const int16_t neutralRadius = std::min(width / 2, height / 2);
-
-    if (mood == Mood::Happy)
-        return std::max<int16_t>(2, neutralRadius / 2);
-
-    return neutralRadius;
+    return std::min(width / 2, height / 2);
 }

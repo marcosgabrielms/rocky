@@ -62,8 +62,6 @@ public:
     };
 
     bool checkHealth();
-    bool transcribe(const int16_t* pcm16, size_t pcmByteCount, BackendResponse& response,
-                    bool postWakeCommand = false, bool deviceSleeping = false);
     bool transcribeRealtime(const int16_t* pcm16, size_t pcmByteCount, RealtimeResponse& response,
                             bool postWakeCommand = false, bool deviceSleeping = false);
     bool playResponseAudio(Speaker& speaker, const PlaybackCallbacks& callbacks);
@@ -107,9 +105,6 @@ private:
     };
 
     bool sendGetRequest(WiFiClient& client) const;
-    bool sendMultipartRequest(WiFiClient& client,
-                              const int16_t* pcm16,
-                              size_t pcmByteCount, bool postWakeCommand, bool deviceSleeping) const;
     bool sendRealtimeMultipartRequest(WiFiClient& client,
                                       const int16_t* pcm16,
                                       size_t pcmByteCount, bool postWakeCommand, bool deviceSleeping) const;

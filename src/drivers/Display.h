@@ -30,10 +30,6 @@ public:
 
     void drawLine(int16_t x1, int16_t y1, int16_t x2, int16_t y2);
 
-    void showAttentionPrompt(uint32_t secondsRemaining);
-
-    void showTime(const String& time);
-
     void showConnecting(const char* line1, const char* line2, uint8_t dots);
 
 private:

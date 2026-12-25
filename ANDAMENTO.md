@@ -42,6 +42,7 @@ Ele só reage ao número de série da placa atual: ao trocar a ESP32, troque o n
 - [x] Reconexão sozinha ao Wi-Fi e à API, com falas ao ligar e aviso na tela enquanto procura
 - [x] API abre ao plugar o Koda no USB, inclusive ao replugar rápido
 - [x] Bloco de Notas por voz: "abre o bloco de notas e escreve..." salva a nota em `Documentos\Notas do Koda` e a abre
+- [x] Limpeza: testes em `server/tests`, `server/README.md` atualizado e código sem uso removido, incluindo OpenRouter e Piper
 
 ## Testes de 24 de dezembro
 
@@ -65,7 +66,6 @@ A ordem ainda está em discussão.
 - [ ] Confirmar as medidas dos módulos, encomendar a placa, montar e repetir os testes
 - [ ] Concluir o teste físico completo
 - [ ] Gravar o robô de novo: o aviso da tela mudou para "Esperando a API", mas o robô ainda mostra "Procurando no PC"
-- [ ] Atualizar `server/README.md`, que ainda cita o ChatGPT Plan como cérebro padrão
 - [ ] Falar a lista de lembretes: hoje ele diz só a quantidade
 - [ ] Tom sem piada para lembretes importantes, se fizer sentido
 

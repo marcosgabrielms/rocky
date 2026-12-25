@@ -32,7 +32,7 @@ ainda aparecem em pastas, classes e headers: não renomear em massa.
 Backend (em `server/`, Python 3.12 obrigatório por causa do `audioop`):
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
 Firmware (na raiz):
@@ -61,7 +61,6 @@ Falas de quando o robô liga: `server/tools/gerar_falas_inicio.py`, depois compi
   `kokoro-v1.0.onnx` (`onnx/model.onnx` de `onnx-community/Kokoro-82M-v1.0-ONNX`) e
   `kokoro-voices.npz` (`voices/pm_santa.bin` do mesmo repositório, convertido com
   `np.savez(destino, pm_santa=np.fromfile(origem, "<f4").reshape(-1, 1, 256))`).
-  O Piper (`pt_BR-jeff-medium`) ficou só no `voice_lab` e nos smoke tests.
 - Firmware usa a plataforma pioarduino (Arduino-ESP32 3.x, exigido por `ESP_I2S.h`).
   No VS Code, manter só a extensão pioarduino; a PlatformIO IDE oficial reescreve
   `.vscode/extensions.json`. Windows precisa de `LongPathsEnabled=1`.

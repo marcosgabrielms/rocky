@@ -1,15 +1,8 @@
 """Testes determinísticos da fila local de áudio por interação."""
 
-import sys
-import types
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-
-if "piper" not in sys.modules:
-    piper_module = types.ModuleType("piper")
-    piper_module.PiperVoice = object
-    sys.modules["piper"] = piper_module
 
 from services.audio_queue import AudioItemStatus, AudioProductionStatus, RealtimeAudioQueue, INTERACTION_MAXIMUM_AGE_SECONDS
 from services.tts.realtime import RealtimeAudioSegment

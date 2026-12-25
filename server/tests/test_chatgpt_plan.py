@@ -173,15 +173,12 @@ class ChatGPTPlanLLMClientTest(unittest.TestCase):
         self.assertNotIn("oauth-access-token", output.getvalue())
         factory.client.responses.create.assert_not_called()
 
-    def test_sdk_failure_is_sanitized_and_never_falls_back_to_openrouter(self):
+    def test_sdk_failure_is_sanitized(self):
         client, factory = self.build_client()
         factory.client.responses.create.side_effect = RuntimeError("oauth-access-token SECRET")
 
-        with patch("services.llm.openrouter.urlopen", side_effect=AssertionError("fallback")) as openrouter:
-            with self.assertRaisesRegex(LLMError, "ChatGPT Plan request failed"):
-                tuple(client.stream_response("Pergunta"))
-
-        openrouter.assert_not_called()
+        with self.assertRaisesRegex(LLMError, "ChatGPT Plan request failed"):
+            tuple(client.stream_response("Pergunta"))
 
     def test_plan_error_codes_are_explicitly_allowlisted(self):
         self.assertIn("chatpass_v2_scope_not_authorized", PLAN_ERROR_CODES)

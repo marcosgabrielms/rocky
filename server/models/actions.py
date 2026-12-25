@@ -52,11 +52,3 @@ def set_volume(percent: int) -> SetVolumeAction:
 
 def set_device_state(state: str) -> SetDeviceStateAction:
     return {"type": "set_device_state", "state": state}
-
-
-def idle_response(text: str) -> BackendResponse:
-    return {
-        "text": text,
-        "interaction_state": "idle",
-        "actions": [expression("idle")],
-    }

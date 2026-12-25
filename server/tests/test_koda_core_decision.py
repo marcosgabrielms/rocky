@@ -106,7 +106,7 @@ class CoreDecisionTest(unittest.TestCase):
         self.assertIsNone(serialized["direct_result"])
 
     def test_contract_source_has_no_runtime_transport_dependencies(self) -> None:
-        source = (Path(__file__).parent / "koda_core" / "contracts.py").read_text(encoding="utf-8")
+        source = (Path(__file__).parents[1] / "koda_core" / "contracts.py").read_text(encoding="utf-8")
 
         for forbidden_dependency in ("services.conversation", "fastapi", "esp32", "piper", "audio_queue"):
             self.assertNotIn(forbidden_dependency, source.casefold())

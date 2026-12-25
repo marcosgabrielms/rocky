@@ -19,7 +19,7 @@ from services.conversation import (
     canonical_wake_word,
 )
 from services.command_session import CommandSession
-from services.llm import ConversationMessage, LLMError, LLMResult, OpenRouterLLMClient
+from services.llm import ConversationMessage, LLMError, LLMResult
 from services.llm.personality import WAKE_GREETINGS
 from services.latency import LatencyTrace, latency_scope
 
@@ -417,17 +417,6 @@ class ConversationTest(unittest.TestCase):
         self.assertNotIn("rocky-01", self.conversation.context_store._histories)
         self.assertEqual(self.llm_client.calls, [])
 
-    def test_openrouter_preserves_context_roles(self) -> None:
-        messages = OpenRouterLLMClient._build_messages(
-            "Nova pergunta",
-            (
-                ConversationMessage(role="user", content="Pergunta anterior"),
-                ConversationMessage(role="assistant", content="Resposta anterior"),
-            ),
-        )
-
-        self.assertEqual([message["role"] for message in messages], ["system", "user", "assistant", "user"])
-
     def test_streaming_question_uses_one_generation_and_returns_sentences(self) -> None:
         llm_client = StreamingFakeLLMClient(("Olá. Como", " posso ajudar?"))
         conversation = ConversationManager(10000, llm_client, clock=self.clock)
@@ -449,7 +438,7 @@ class ConversationTest(unittest.TestCase):
     def test_free_model_errors_before_first_token_return_controlled_response(self) -> None:
         for status_code in (402, 429):
             with self.subTest(status_code=status_code):
-                llm_client = StreamingFakeLLMClient(error=LLMError(f"OpenRouter HTTP {status_code}"))
+                llm_client = StreamingFakeLLMClient(error=LLMError(f"LLM HTTP {status_code}"))
                 conversation = ConversationManager(10000, llm_client, clock=self.clock)
 
                 conversation.build_stream_response_from_decision(
@@ -468,7 +457,7 @@ class ConversationTest(unittest.TestCase):
                 self.assertEqual(result.response["text"], LLM_UNAVAILABLE_MESSAGE)
 
     def test_stream_error_after_partial_text_never_retries(self) -> None:
-        llm_client = StreamingFakeLLMClient(("Resposta parcial"), LLMError("OpenRouter HTTP 429"))
+        llm_client = StreamingFakeLLMClient(("Resposta parcial"), LLMError("LLM HTTP 429"))
         conversation = ConversationManager(10000, llm_client, clock=self.clock)
 
         conversation.build_stream_response_from_decision(

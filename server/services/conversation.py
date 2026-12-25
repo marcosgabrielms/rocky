@@ -10,7 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
-from models.actions import BackendResponse, expression, idle_response, set_device_state, set_volume, show_text
+from models.actions import BackendResponse, expression, set_device_state, set_volume, show_text
 from services.commands import (
     DeviceStateIntent,
     detect_command_intent,
@@ -293,7 +293,7 @@ class ConversationManager:
         self._print_stream_metrics(started_at, len(sentences))
         if not complete_text:
             return StreamedConversationResponse(
-                response=self._unavailable_llm_response(LLMError("OpenRouter returned an empty stream")),
+                response=self._unavailable_llm_response(LLMError("LLM returned an empty stream")),
                 sentences=(),
                 stream_failed=True,
             )

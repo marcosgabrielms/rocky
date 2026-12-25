@@ -49,7 +49,7 @@ class ChatGPTAuthTest(unittest.TestCase):
             guard = patch(target, side_effect=AssertionError("No live network/browser in auth tests"))
             guard.start()
             self.addCleanup(guard.stop)
-        temporary = tempfile.TemporaryDirectory(dir=Path(__file__).parent, prefix="auth-offline-")
+        temporary = tempfile.TemporaryDirectory(dir=Path(__file__).parents[1], prefix="auth-offline-")
         self.addCleanup(temporary.cleanup)
         self.store = SessionStore(Path(temporary.name))
         self.store.save_profile(PROFILE)
@@ -487,7 +487,7 @@ class OAuthValidationTest(unittest.TestCase):
         registered.assert_called_once_with({"ext_agent_host_id": HOST, "issued_client_id": CLIENT})
 
     def test_refreshed_id_token_validation_and_identity_binding(self):
-        with tempfile.TemporaryDirectory(dir=Path(__file__).parent, prefix="auth-offline-") as temporary:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parents[1], prefix="auth-offline-") as temporary:
             store = SessionStore(Path(temporary))
             profile = {**PROFILE, "identity_fingerprint": self.validate(self.token())}
             store.save_profile(profile)
@@ -513,7 +513,7 @@ class OAuthValidationTest(unittest.TestCase):
 
 class LauncherAuthTest(unittest.TestCase):
     def test_cli_valid_session_does_not_login_and_errors_do_not_leak(self):
-        spec = importlib.util.spec_from_file_location("koda_auth_cli_test", Path(__file__).parent / "tools/chatgpt_auth.py")
+        spec = importlib.util.spec_from_file_location("koda_auth_cli_test", Path(__file__).parents[1] / "tools/chatgpt_auth.py")
         cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cli)
         session = Mock()
@@ -527,7 +527,7 @@ class LauncherAuthTest(unittest.TestCase):
         self.assertNotIn("secret-token", output.getvalue())
 
     def test_launcher_checks_auth_before_starting_the_chatgpt_plan_backend(self):
-        script = (Path(__file__).parent.parent / "tools/rocky_launcher.ps1").read_text(encoding="utf-8")
+        script = (Path(__file__).parents[2] / "tools/rocky_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn("chatgpt_auth.py", script)
         self.assertIn("$LASTEXITCODE -ne 0", script)
         self.assertNotIn("Start-Process", script)

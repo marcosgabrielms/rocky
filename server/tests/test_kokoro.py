@@ -29,6 +29,10 @@ class KokoroTest(unittest.TestCase):
         kokoro_class.return_value.create.assert_called_once()  # O texto repetido sai do cache.
         self.assertEqual(pcm.tolist(), [0, 32767, -32767])
 
+    def test_app_shares_voice_between_sync_and_realtime(self) -> None:
+        import app
+        self.assertIs(app.response_speaker._tts_client, app.realtime_audio_service._realtime_tts._tts_client)
+
 
 if __name__ == "__main__":
     unittest.main()

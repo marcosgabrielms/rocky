@@ -111,6 +111,11 @@ class GeminiLLMClientTest(unittest.TestCase):
         ))
         self.assertTrue(build_system_prompt(datetime(2026, 12, 27, 8, 5)).endswith("Amanhã será segunda-feira."))
 
+    def test_prompt_asks_for_short_spoken_answers(self) -> None:
+        for instruction in ("falada em voz alta", "única frase curta", "no máximo duas frases curtas",
+                            "Não repita a pergunta", "Não use Markdown", "metatexto", "Input:"):
+            self.assertIn(instruction, ROCKY_SYSTEM_PROMPT)
+
     def test_maps_roles_and_moves_system_context_into_instruction(self) -> None:
         factory = ClientFactory([_chunk("ok")])
         client = GeminiLLMClient(api_key="key", client_factory=factory)
@@ -287,7 +292,7 @@ class LauncherProviderTest(unittest.TestCase):
     def test_launcher_requires_gemini_key_and_keeps_chatgpt_auth_optional(self) -> None:
         from pathlib import Path
 
-        script = (Path(__file__).parent.parent / "tools/rocky_launcher.ps1").read_text(encoding="utf-8")
+        script = (Path(__file__).parents[2] / "tools/rocky_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn("KODA_LLM_PROVIDER", script)
         self.assertIn("GEMINI_API_KEY", script)
         self.assertLess(script.index('-eq "gemini"'), script.index("chatgpt_auth.py"))

@@ -178,7 +178,7 @@ class RealtimeEndpointTest(TestCase):
         from services.tts.realtime import RealtimeTTS
         from test_realtime_audio import FakeTTS, StreamingLLM
         with TemporaryDirectory() as directory:
-            llm = StreamingLLM((), LLMError("OpenRouter HTTP 429"))
+            llm = StreamingLLM((), LLMError("LLM HTTP 429"))
             conversation = ConversationManager(0, llm)
             tts = FakeTTS()
             service = RealtimeAudioService(conversation, RealtimeTTS(tts, Path(directory)))

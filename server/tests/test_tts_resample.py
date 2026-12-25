@@ -1,4 +1,4 @@
-"""Testes determinísticos da conversão do WAV do Piper para 32 kHz."""
+"""Testes determinísticos da conversão do WAV da voz para 32 kHz."""
 
 import struct
 import wave

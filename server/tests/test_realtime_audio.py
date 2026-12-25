@@ -1,10 +1,7 @@
 """Testes determinísticos da síntese incremental local por sentença."""
 
-import sys
 import io
-import json
 import os
-import types
 import unittest
 import wave
 from contextlib import redirect_stdout
@@ -13,16 +10,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-if "piper" not in sys.modules:
-    piper_module = types.ModuleType("piper")
-    piper_module.PiperVoice = object
-    sys.modules["piper"] = piper_module
-
 from services.audio_queue import AudioProductionStatus
 from services.conversation import (
     ConversationManager, InteractionKind, InteractionMode, LLM_UNAVAILABLE_MESSAGE, LLM_INTERRUPTED_MESSAGE,
 )
-from services.llm import ConversationMessage, LLMError, LLMResult, OpenRouterLLMClient
+from services.llm import ConversationMessage, LLMError, LLMResult
 from services.realtime_audio import RealtimeAudioService
 from services.tts.realtime import RealtimeTTS
 from services.latency import latency_scope
@@ -62,7 +54,7 @@ class FakeTTS:
     def synthesize_to_wav(self, text: str, output_path: Path) -> None:
         self.calls.append(text)
         if self._fail_on_call == len(self.calls):
-            raise RuntimeError("falha Piper simulada")
+            raise RuntimeError("falha de voz simulada")
         with wave.open(str(output_path), "wb") as wav_file:
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
@@ -71,83 +63,6 @@ class FakeTTS:
 
 
 class RealtimeAudioTest(unittest.TestCase):
-    def test_default_ling_reaches_piper_with_contiguous_sequences_without_extra_request(self) -> None:
-        from test_realtime_streaming import FakeResponse
-        from services.llm.openrouter import DEFAULT_MODEL
-
-        self.assertEqual(DEFAULT_MODEL, "inclusionai/ling-3.1-flash")
-        events = (
-            {"reasoning": "NEVER SPEAK.", "reasoning_details": [{"text": "INTERNAL."}]},
-            {"content": "**Linux** foi criado por Linus Torvalds."},
-            {"content": " Ele nasceu na Finlândia."},
-        )
-        lines = tuple(("data: " + json.dumps({"model": DEFAULT_MODEL, "choices": [{"delta": delta}]}) + "\n").encode()
-                      for delta in events) + (b"data: [DONE]\n",)
-        with patch.dict(os.environ, {}, clear=True):
-            client = OpenRouterLLMClient(api_key="test-key")
-        tts = FakeTTS()
-        service = RealtimeAudioService(ConversationManager(0, client, clock=self.clock),
-                                       RealtimeTTS(tts, self.output_directory))
-        logs = io.StringIO()
-        with (patch("services.llm.openrouter.urlopen", return_value=FakeResponse(lines=lines)) as request,
-              patch.dict(os.environ, {"KODA_VERBOSE": "1"}),
-              redirect_stdout(logs)):
-            result = service.build_stream_audio_response("Koda, quem criou o Linux?", "default-ling")
-        request.assert_called_once()
-        payload = json.loads(request.call_args.args[0].data)
-        self.assertEqual(payload["model"], DEFAULT_MODEL)
-        self.assertNotIn("models", payload)
-        self.assertEqual(tts.calls, ["Linux foi criado por Linus Torvalds.", "Ele nasceu na Finlândia."])
-        self.assertEqual([segment.sequence for segment in result.audio_segments], [0, 1])
-        self.assertEqual(service.audio_queue.state(result.interaction_id).production_status, AudioProductionStatus.COMPLETED)
-        self.assertEqual(logs.getvalue().count(f"[LLM] routed_model={DEFAULT_MODEL}"), 1)
-
-    def test_default_ling_failure_produces_one_local_audio_and_failed_queue_without_gemma(self) -> None:
-        from urllib.error import HTTPError
-        from services.llm.openrouter import DEFAULT_MODEL
-
-        with patch.dict(os.environ, {}, clear=True):
-            client = OpenRouterLLMClient(api_key="test-key")
-        tts = FakeTTS()
-        service = RealtimeAudioService(ConversationManager(0, client, clock=self.clock),
-                                       RealtimeTTS(tts, self.output_directory))
-        error = HTTPError("https://example.test", 429, "failure", None,
-                          io.BytesIO(b'{"error":{"code":429,"message":"Rate limit exceeded"}}'))
-        with patch("services.llm.openrouter.urlopen", side_effect=error) as request:
-            result = service.build_stream_audio_response("Koda, quem criou o Linux?", "ling-failed")
-        request.assert_called_once()
-        payload = json.loads(request.call_args.args[0].data)
-        self.assertEqual(payload["model"], DEFAULT_MODEL)
-        self.assertNotIn("models", payload)
-        self.assertEqual(tts.calls, [LLM_UNAVAILABLE_MESSAGE])
-        self.assertEqual(result.conversation.response["text"], LLM_UNAVAILABLE_MESSAGE)
-        self.assertEqual(result.conversation.response["interaction_state"], "idle")
-        self.assertEqual([segment.sequence for segment in result.audio_segments], [0])
-        self.assertTrue(result.audio_segments[0].audio_path.exists())
-        self.assertEqual(service.audio_queue.state(result.interaction_id).production_status, AudioProductionStatus.FAILED)
-        item = service.audio_queue.next_item(result.interaction_id)
-        self.assertEqual(item.text, LLM_UNAVAILABLE_MESSAGE)
-        service.audio_queue.mark_consumed(result.interaction_id, item.sequence)
-        self.assertIsNone(service.audio_queue.next_item(result.interaction_id))
-
-    def test_openrouter_reasoning_never_reaches_sentence_buffer_or_piper(self) -> None:
-        from test_realtime_streaming import FakeResponse
-
-        lines = (
-            b'data: {"choices":[{"delta":{"reasoning":"INTERNAL REASONING.","reasoning_details":[{"text":"NEVER SPEAK."}]}}]}\n',
-            b'data: {"choices":[{"delta":{"content":"**Linux** foi criado por Linus Torvalds."}}]}\n',
-            b'data: [DONE]\n',
-        )
-        llm = OpenRouterLLMClient(api_key="test-key", model="google/gemma-4-31b-it:free")
-        manager = ConversationManager(0, llm, clock=self.clock)
-        tts = FakeTTS()
-        service = RealtimeAudioService(manager, RealtimeTTS(tts, self.output_directory))
-        with patch("services.llm.openrouter.urlopen", return_value=FakeResponse(lines=lines)) as request:
-            result = service.build_stream_audio_response("Koda, quem criou o Linux?", "final-only")
-        request.assert_called_once()
-        self.assertEqual(tts.calls, ["Linux foi criado por Linus Torvalds."])
-        self.assertEqual(result.conversation.sentences, ("**Linux** foi criado por Linus Torvalds.",))
-
     def setUp(self) -> None:
         self._temporary_directory = TemporaryDirectory()
         self.output_directory = Path(self._temporary_directory.name) / "realtime"
@@ -196,7 +111,7 @@ class RealtimeAudioTest(unittest.TestCase):
         self.assertGreater(result.audio_segments[0].duration_ms, 0)
         self.assertGreater(result.audio_segments[0].audio_bytes, 0)
 
-    def test_markdown_is_cleaned_before_fake_piper_without_changing_backend_text(self) -> None:
+    def test_markdown_is_cleaned_before_fake_tts_without_changing_backend_text(self) -> None:
         service, llm, tts = self.build_service(("**Linus Torvalds** criou o Linux.",))
         self.wake(service, "markdown")
         result = self.command(service, "Quem criou o Linux?", "markdown")
@@ -366,8 +281,8 @@ class RealtimeAudioTest(unittest.TestCase):
             AudioProductionStatus.FAILED,
         )
 
-    def test_unavailable_free_model_produces_one_local_error_audio(self) -> None:
-        service, llm, tts = self.build_service((), LLMError("OpenRouter HTTP 429"))
+    def test_unavailable_llm_produces_one_local_error_audio(self) -> None:
+        service, llm, tts = self.build_service((), LLMError("LLM HTTP 429"))
         self.wake(service, "unavailable")
 
         result = self.command(service, "Pergunta", "unavailable")
@@ -376,6 +291,10 @@ class RealtimeAudioTest(unittest.TestCase):
         self.assertEqual(tts.calls, [LLM_UNAVAILABLE_MESSAGE])
         self.assertEqual(result.conversation.response["text"], LLM_UNAVAILABLE_MESSAGE)
         self.assertEqual(service.audio_queue.state(result.interaction_id).production_status, AudioProductionStatus.FAILED)
+        item = service.audio_queue.next_item(result.interaction_id)
+        self.assertEqual(item.text, LLM_UNAVAILABLE_MESSAGE)
+        service.audio_queue.mark_consumed(result.interaction_id, item.sequence)
+        self.assertIsNone(service.audio_queue.next_item(result.interaction_id))
 
     def test_unexpected_network_errors_finish_production_without_retry_or_secret_logs(self) -> None:
         from http.client import IncompleteRead
@@ -403,29 +322,6 @@ class RealtimeAudioTest(unittest.TestCase):
             result = self.command(service, "Pergunta", "setup-error", interaction_id)
         self.assertTrue(result.tts_failed)
         self.assertEqual(service.audio_queue.state(interaction_id).production_status, AudioProductionStatus.FAILED)
-
-    def test_stream_deadline_produces_error_audio_and_failed_queue_without_retry(self) -> None:
-        from types import SimpleNamespace
-        from test_realtime_streaming import FakeResponse
-        clock = SimpleNamespace(now=0.0)
-
-        class KeepaliveResponse(FakeResponse):
-            def __iter__(self):
-                while True:
-                    clock.now += 61
-                    yield b": keepalive\n"
-
-        client = OpenRouterLLMClient(api_key="test-key", model="google/gemma-4-31b-it:free")
-        manager = ConversationManager(0, client, clock=self.clock)
-        tts = FakeTTS()
-        service = RealtimeAudioService(manager, RealtimeTTS(tts, self.output_directory))
-        with (patch("services.llm.openrouter.time.monotonic", side_effect=lambda: clock.now),
-              patch("services.llm.openrouter.Timer"),
-              patch("services.llm.openrouter.urlopen", return_value=KeepaliveResponse()) as request):
-            result = service.build_stream_audio_response("Koda, quem criou o Linux?", "deadline")
-        request.assert_called_once()
-        self.assertEqual(tts.calls, [LLM_UNAVAILABLE_MESSAGE])
-        self.assertEqual(service.audio_queue.state(result.interaction_id).production_status, AudioProductionStatus.FAILED)
 
     def test_base_exception_propagates_but_queue_is_not_left_active(self) -> None:
         for error_type in (KeyboardInterrupt, SystemExit):

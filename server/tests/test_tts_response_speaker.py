@@ -96,7 +96,7 @@ class ResponseSpeakerTest(unittest.TestCase):
 
         self.assertIsNone(get_spoken_text(response, "Pergunta em idle"))
 
-    def test_guard_preserves_original_text_but_cleans_piper_input(self) -> None:
+    def test_guard_preserves_original_text_but_cleans_tts_input(self) -> None:
         response = {"text": "Resposta: **Linux** é livre.", "interaction_state": "idle", "actions": []}
         self.assertTrue(self.speaker.speak_response(response, "Pergunta"))
         self.assertEqual(self.tts_client.calls[0][0], "Linux é livre.")

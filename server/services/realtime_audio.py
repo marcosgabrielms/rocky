@@ -27,7 +27,7 @@ class StreamedAudioResponse:
 
 
 class RealtimeAudioService:
-    """Dispara Piper em ordem assim que cada sentença do LLM fica disponível."""
+    """Dispara a voz em ordem assim que cada sentença do LLM fica disponível."""
 
     def __init__(
         self,

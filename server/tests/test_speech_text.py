@@ -1,14 +1,10 @@
-"""Guard de fala deterministico: nao carrega Piper nem chama LLM."""
+"""Guard de fala deterministico: nao carrega voz nem chama LLM."""
 
 import io
 import os
-import sys
 import unittest
 from contextlib import redirect_stdout
-from types import SimpleNamespace
 from unittest.mock import patch
-
-sys.modules.setdefault("piper", SimpleNamespace(PiperVoice=object))
 
 from services.llm import SentenceBuffer
 from services.tts.speech_text import SpeechTextSanitizer, log_speech_text

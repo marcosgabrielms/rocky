@@ -78,10 +78,6 @@ def assess_transcription(
                                low_confidence=all_low_confidence)
 
 
-def get_confident_text(segments: list[object], duration: float, duration_after_vad: float) -> str:
-    return assess_transcription(segments, duration, duration_after_vad).accepted_text
-
-
 def transcribe_with_quality(
     audio_data: bytes, filename: str | None, use_wake_hotword: bool
 ) -> TranscriptionResult:

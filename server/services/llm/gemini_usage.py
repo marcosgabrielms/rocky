@@ -21,9 +21,13 @@ SPEECH_TIMEZONE = ZoneInfo("America/Sao_Paulo")
 DAILY_LIMITS = {"gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500, "gemma-4-31b-it": 14_400}
 
 _GEMINI = r"\b(?:gemini|gemine|geminis|jemini|api)\b"
+# O Whisper já ouviu "Gemini" como "genie", "GME" e "GMN"; nomes parecidos só valem nesta frase inteira.
+_MISHEARD_GEMINI = r"(?:[gj][ei]?[mn][aeimnoy]*s?|[gj][aei]?\s+mini)"
 _USAGE_PATTERNS = tuple(re.compile(pattern) for pattern in (
     rf"\bquant[oa]s?\b.*\b(?:us(?:ei|ou|amos|ado|o)|gast(?:ei|ou|amos|o)|consumi(?:u|mos|do)?|consumo|falta|sobr(?:a|ou)|resta)\b"
     rf".*{_GEMINI}",
+    rf"^(?:koda\s+)?quanto\s+(?:(?:que|eu|voce|a\s+gente|ja|hoje)\s+)*(?:us|gast)(?:ei|ou|amos)\s+(?:hoje\s+)?"
+    rf"d[aeo]\s+{_MISHEARD_GEMINI}(?:\s+(?:hoje|ja|ate\s+agora))*$",
     rf"\b(?:porcentagem|percentual)\b.*{_GEMINI}",
     rf"\b(?:qual|como|quanto)\s+(?:e|esta|ta|anda|vai)?\s*(?:o|a)?\s*(?:meu|minha|seu|sua)?\s*"
     rf"(?:uso|consumo|gasto|limite|cota)\s+(?:d[aeo]\s+)*{_GEMINI}",

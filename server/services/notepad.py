@@ -18,13 +18,14 @@ COMPOSE_INSTRUCTION = (
     "sem dizer que escreveu e sem mencionar o Bloco de Notas."
 )
 
-_POLITE_WORDS = r"koda|por favor|voce|pode|poderia|consegue|eu|quero|queria|que|ai|ei|agora"
+_POLITE_WORDS = r"koda|por favor|voce|pode|poderia|consegue|eu|me|quero|queria|que|ai|ei|agora"
 _POLITE = rf"(?:(?:{_POLITE_WORDS})\W+)*"
 _NOTEPAD = (
-    r"(?:(?:o|um|meu|no|num|em um)\s+)?(?:(?:bloc[oa]|blogo|bloquinho)\s+de\s+(?:notas?|anotac(?:ao|oes))|notepad)\b"
+    r"(?:(?:o|um|meu|no|num|em um)\s+)?(?:(?:[bg]loc[oa]|blogo|bloquinho)\s+de\s+(?:notas?|anotac(?:ao|oes))|notepad)\b"
     r"(?:\s+(?:do|no)\s+(?:meu\s+)?(?:pc|computador)\b)?"
 )
-_WRITE = r"(?:escrev(?:a|e|er)|anot(?:a|e|ar)|digit(?:a|e|ar)|coloc(?:a|ar)|coloque|bot(?:a|e|ar))\b"
+# O Whisper já ouviu "me escreve um poema" como "me inscreve no poema" e "bloco" como "gloco".
+_WRITE = r"(?:(?:e|in)screv(?:a|e|er)|anot(?:a|e|ar)|digit(?:a|e|ar)|coloc(?:a|ar)|coloque|bot(?:a|e|ar))\b"
 _FILLERS = r"(?:\W+(?:ai|la|nele|(?:pra|para)\s+mim|assim|o\s+seguinte)\b)*"
 _CONTENT = r"\W+(?:que\s+)?(?P<content>\w.*?)"
 _REQUEST_PATTERNS = tuple(re.compile(rf"^\W*{_POLITE}{pattern}\W*$", re.DOTALL) for pattern in (
@@ -34,10 +35,12 @@ _REQUEST_PATTERNS = tuple(re.compile(rf"^\W*{_POLITE}{pattern}\W*$", re.DOTALL) 
     rf"{_WRITE}{_FILLERS}{_CONTENT}\W+{_NOTEPAD}",
 ))
 # shortcut: só estes gêneros vão ao modelo, o resto é ditado literal; ampliar quando um pedido real escapar.
+_COMPOSE_KINDS = (
+    r"(?:poema|poesia|texto|textinho|lista|listinha|receita|carta|cartinha|email|e-mail|mensagem|historia|historinha|"
+    r"piada|resumo|roteiro|bilhete|plano|frase|redacao|musica|convite|cronograma|explicacao)s?"
+)
 _COMPOSE_PATTERN = re.compile(
-    r"^(?:um|uma|uns|umas)\s+(?:\w+\s+)?(?:poema|poesia|texto|textinho|lista|listinha|receita|carta|cartinha|email|"
-    r"e-mail|mensagem|historia|historinha|piada|resumo|roteiro|bilhete|plano|frase|redacao|musica|convite|"
-    r"cronograma|explicacao)s?\b"
+    rf"^(?:(?:um|uma|uns|umas)\s+(?:\w+\s+)?{_COMPOSE_KINDS}\b|(?:n[oa]|em\s+uma?)\s+{_COMPOSE_KINDS}$)"
 )
 
 

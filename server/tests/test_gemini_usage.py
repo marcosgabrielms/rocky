@@ -85,6 +85,7 @@ class UsageQuestionTest(unittest.TestCase):
         for text in (
             "Quanto já usei do Gemini?", "quanto você já gastou do Gemini hoje", "Quanto falta do limite do Gemini?",
             "Qual a porcentagem de uso da API do Gemini?", "Qual é o uso do Gemini?", "Como está o consumo da API?",
+            "quanto eu usei do genie", "quanto eu já usei do GME.", "Quanto eu já usei do GMN?", "Quanto já usei do já mini hoje?",
             "Me diz a porcentagem do Gemini", "Quantos pedidos usamos da API hoje?", "Como tá o limite do Gemini?",
         ):
             with self.subTest(text=text):
@@ -94,6 +95,8 @@ class UsageQuestionTest(unittest.TestCase):
         for text in (
             "", "O que é o Gemini?", "Quanto custa a API do Gemini?", "Como uso a API do Google Maps?",
             "Qual o limite de velocidade?", "Quem criou o Gemini?", "Quanto falta para o Natal?",
+            "Quanto já usei do gás?", "Quanto eu gastei de gasolina?", "Quanto já usei do Google?", "Quanto usei da internet?",
+            "Quanto falta para os gêmeos nascerem?", "Quanto gastei do general?",
         ):
             with self.subTest(text=text):
                 self.assertFalse(is_gemini_usage_request(text))

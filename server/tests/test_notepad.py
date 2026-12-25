@@ -36,6 +36,7 @@ class ParseNotepadRequestTest(unittest.TestCase):
             ("Escreve pra mim comprar ração no bloco de notas do computador.", "Comprar ração"),
             ("Abre o bloco de notas, por favor, e escreve aí oi. Tudo bem? Tchau.", "Oi. Tudo bem? Tchau"),
             ("Abre o bloco de notas e escreve abre o Discord", "Abre o Discord"),
+            ("Anota no bloco de notas na lista falta leite", "Na lista falta leite"),
         ):
             with self.subTest(text=text):
                 self.assertEqual(parse_notepad_request(text), NotepadRequest(content))
@@ -44,6 +45,9 @@ class ParseNotepadRequestTest(unittest.TestCase):
         for text in (
             "Abre o bloco de notas e escreve uma lista de compras para churrasco.",
             "Escreve um pequeno poema sobre robôs no bloco de notas.",
+            "Abre o bloco de notas e me escreve um poema.",
+            "Abre o bloco de notas e me inscreve no poema.",
+            "Abra um gloco de notas e me inscreve em um poema.",
         ):
             with self.subTest(text=text):
                 self.assertTrue(parse_notepad_request(text).compose)

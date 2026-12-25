@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from services.llm.base import StreamingLLMClient
 from services.llm.fallback import FallbackLLMClient
 from services.llm.gemini import DEFAULT_MODEL as GEMINI_DEFAULT_MODEL, GeminiLLMClient
+from services.llm.gemini_usage import GeminiUsage
 
 
 PROVIDER_ENV = "KODA_LLM_PROVIDER"
@@ -39,18 +40,18 @@ def gemini_models(env: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(models)
 
 
-def _gemini_client(model: str) -> GeminiLLMClient:
+def _gemini_client(model: str, usage: GeminiUsage | None) -> GeminiLLMClient:
     if model.startswith(SLOW_MODEL_PREFIX):
-        return GeminiLLMClient(model=model, timeout_ms=SLOW_MODEL_TIMEOUT_MS)
-    return GeminiLLMClient(model=model)
+        return GeminiLLMClient(model=model, timeout_ms=SLOW_MODEL_TIMEOUT_MS, usage=usage)
+    return GeminiLLMClient(model=model, usage=usage)
 
 
-def build_llm_client(env: Mapping[str, str]) -> StreamingLLMClient:
+def build_llm_client(env: Mapping[str, str], usage: GeminiUsage | None = None) -> StreamingLLMClient:
     provider = selected_provider(env)
     if provider == "chatgpt_plan":
         from services.llm.chatgpt_plan import ChatGPTPlanLLMClient
 
         return ChatGPTPlanLLMClient()
 
-    clients = [_gemini_client(model) for model in gemini_models(env)]
+    clients = [_gemini_client(model, usage) for model in gemini_models(env)]
     return clients[0] if len(clients) == 1 else FallbackLLMClient(clients)

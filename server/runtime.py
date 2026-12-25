@@ -19,6 +19,7 @@ from services.conversation_context import (
     SqliteConversationContextStore,
 )
 from services.interaction import KodaInteractionService
+from services.llm.gemini_usage import GeminiUsage
 from services.long_term_memory import LongTermMemoryStore, LongTermMemoryStoreProtocol
 from services.reminders import ReminderService, ReminderServiceProtocol
 from services.reminder_scheduler import ReminderDelivery, ReminderScheduler
@@ -61,6 +62,7 @@ class KodaRuntime:
         authorization_ttl_seconds: float = AUTHORIZATION_TTL_SECONDS,
         clock: Callable[[], float] = time.monotonic,
         memory_clock: Callable[[], float] = time.time,
+        gemini_usage: GeminiUsage | None = None,
     ) -> "KodaRuntime":
         conversation_context_store = SqliteConversationContextStore(
             context_database_path,
@@ -92,6 +94,7 @@ class KodaRuntime:
             memory_clock=memory_clock,
             reminder_service=reminder_service,
             action_authorization_session=action_authorization_session,
+            gemini_usage=gemini_usage,
         )
         conversation_core_adapter = ConversationCoreAdapter(conversation_manager)
         return cls(

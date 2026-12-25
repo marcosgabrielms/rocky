@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
 from services.llm.base import ConversationMessage, LLMError, LLMResult
+from services.llm.gemini_usage import GeminiUsage
 from services.llm.personality import build_system_prompt
 from services.runtime_log import error as log_error, info, technical
 
@@ -31,12 +32,14 @@ class GeminiLLMClient:
         model: str = DEFAULT_MODEL,
         client_factory: Callable[..., Any] = _default_client_factory,
         timeout_ms: int = REQUEST_TIMEOUT_MS,
+        usage: GeminiUsage | None = None,
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._timeout_ms = timeout_ms
         self._client_factory = client_factory
         self._client: Any = None
+        self._usage = usage
 
     @property
     def model(self) -> str:
@@ -54,6 +57,8 @@ class GeminiLLMClient:
         client = self._get_client()
         system_instruction, contents = self._build_request(message, context)
         self._log_request()
+        if self._usage is not None:
+            self._usage.record_request(self._model)
         last_chunk: Any = None
         try:
             stream = client.models.generate_content_stream(
@@ -122,6 +127,8 @@ class GeminiLLMClient:
         status = getattr(error, "code", None)
         if status == 429:
             code = "quota_exhausted"
+            if self._usage is not None:
+                self._usage.record_quota_error(self._model, getattr(error, "details", None))
             log_error("Cota do Gemini esgotada.")
         else:
             code = f"http_{status}" if status in SAFE_STATUS_CODES else "request_failed"

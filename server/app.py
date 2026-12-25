@@ -28,6 +28,8 @@ from services.commands import (
 )
 from services.conversation import InteractionKind, InteractionMode, is_wake_phrase
 from services.llm import build_llm_client
+from services.llm.factory import gemini_models, selected_provider
+from services.llm.gemini_usage import GeminiUsage
 from services.llm.personality import WAKE_GREETINGS
 from services.realtime_audio import RealtimeAudioService
 from services.reminders import Reminder, build_reminder_speech
@@ -50,6 +52,7 @@ TTS_VOICES_PATH = TTS_DIRECTORY / "voices" / "kokoro-voices.npz"
 TTS_VOICE = "pm_santa"
 TTS_OUTPUT_PATH = TTS_DIRECTORY / "rocky_response.wav"
 REALTIME_TTS_DIRECTORY = TTS_DIRECTORY / "realtime"
+GEMINI_USAGE_PATH = Path(__file__).parent / "local" / "context" / "gemini_usage.json"
 REALTIME_LONG_POLL_MAX_MS = 1000
 REALTIME_LONG_POLL_INTERVAL_MS = 50
 LOCAL_USER_ID = "local-user"
@@ -58,8 +61,11 @@ REMINDER_PREPARATION_SECONDS = 10
 
 # Variáveis já definidas no ambiente têm prioridade sobre o arquivo local.
 load_dotenv(Path(__file__).parent / ".env", override=False)
-llm_client = build_llm_client(os.environ)
-runtime = KodaRuntime.create(llm_client)
+gemini_usage = (
+    GeminiUsage(GEMINI_USAGE_PATH, gemini_models(os.environ)) if selected_provider(os.environ) == "gemini" else None
+)
+llm_client = build_llm_client(os.environ, gemini_usage)
+runtime = KodaRuntime.create(llm_client, gemini_usage=gemini_usage)
 
 
 def _warm_up_models() -> None:

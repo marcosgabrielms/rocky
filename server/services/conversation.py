@@ -34,6 +34,7 @@ from services.long_term_memory import (
     parse_memory_forget_request,
 )
 from services.llm import ConversationMessage, LLMClient, LLMError, SentenceBuffer, StreamingLLMClient
+from services.llm.gemini_usage import GeminiUsage, is_gemini_usage_request
 from services.llm.personality import WAKE_GREETINGS
 from services.notepad import COMPOSE_INSTRUCTION, NotepadRequest, open_notepad, parse_notepad_request
 from services.reminders import (
@@ -129,6 +130,7 @@ class ConversationManager:
         reminder_service: ReminderServiceProtocol | None = None,
         reminder_now: Callable[[], datetime] | None = None,
         action_authorization_session: ActionAuthorizationSession | None = None,
+        gemini_usage: GeminiUsage | None = None,
     ) -> None:
         # Argumento legado; somente o corpo fisico controla a espera por fala.
         del command_window_ms
@@ -137,6 +139,7 @@ class ConversationManager:
         self._reminder_service = reminder_service
         self._action_authorization_session = action_authorization_session
         self._llm_client = llm_client
+        self._gemini_usage = gemini_usage
         self._clock = clock
         self._memory_clock = memory_clock
         self._reminder_now = reminder_now or (lambda: datetime.now(REMINDER_TIMEZONE))
@@ -457,6 +460,18 @@ class ConversationManager:
                     "text": "Nao entendi o horario do lembrete.",
                     "interaction_state": "idle",
                     "actions": [show_text("Lembrete", "horario invalido", 2000)],
+                },
+                (),
+            )
+
+        if is_gemini_usage_request(text):
+            technical("[ROUTER] intent=gemini_usage")
+            usage_speech = self._gemini_usage.speech() if self._gemini_usage else "não estou contando agora."
+            return (
+                {
+                    "text": f"Uso do Gemini: {usage_speech}",
+                    "interaction_state": "idle",
+                    "actions": [show_text("Uso do Gemini:", usage_speech, 3000)],
                 },
                 (),
             )

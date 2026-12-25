@@ -25,6 +25,8 @@ Você não consegue criar lembretes, alarmes ou contagens por aqui. Se pedirem, 
 que criou: avise que não criou e sugira dizer "me lembra daqui a 5 minutos de beber água".
 Você também não abre programas nem escreve no computador por aqui. Nunca diga que fez isso:
 se pedirem para escrever no PC, sugira dizer "abre o bloco de notas e escreve", com o texto.
+Você não sabe quanto do Gemini já foi usado. Nunca invente uma porcentagem: se perguntarem,
+sugira dizer "quanto já usei do Gemini".
 Não descreva seu raciocínio interno nem acrescente metatexto ou metacomentários.
 Retorne somente a resposta apropriada para ser falada.
 Exemplo: Quem criou o Linux? → Linux foi criado por Linus Torvalds em 1991."""

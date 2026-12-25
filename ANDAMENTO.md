@@ -38,11 +38,12 @@ Ele só reage ao número de série da placa atual: ao trocar a ESP32, troque o n
 - [x] Perda de áudio do microfone corrigida: a tela não bloqueia mais a escuta
 - [x] Data e hora atuais informadas ao Gemini
 - [x] Resposta falada e variada quando ele ouve só "Koda"
-- [x] Pedidos longos: até 30 segundos de fala, com pausas de até 1,2 segundo
+- [x] Pedidos longos: até 30 segundos de fala, com pausas de até 0,8 segundo
 - [x] Reconexão sozinha ao Wi-Fi e à API, com falas ao ligar e aviso na tela enquanto procura
 - [x] API abre ao plugar o Koda no USB, inclusive ao replugar rápido
 - [x] Bloco de Notas por voz: "abre o bloco de notas e escreve..." salva a nota em `Documentos\Notas do Koda` e a abre
 - [x] Limpeza: testes em `server/tests`, `server/README.md` atualizado e código sem uso removido, incluindo OpenRouter e Piper
+- [x] Uso do Gemini por voz: "quanto já usei do Gemini?" responde a porcentagem do dia; falta testar no robô
 
 ## Testes de 24 de dezembro
 
@@ -55,9 +56,10 @@ Ele só reage ao número de série da placa atual: ao trocar a ESP32, troque o n
 ## Limites conhecidos
 
 - Ele não ouve enquanto fala, e a API precisa do PC ligado.
-- Um pedido termina depois de 1,2 segundo de silêncio ou ao chegar a 30 segundos.
+- Um pedido termina depois de 0,8 segundo de silêncio ou ao chegar a 30 segundos.
 - Bloco de Notas: abrir e escrever na mesma frase. O Gemini só cria textos conhecidos, como lista, poema ou mensagem;
   o resto é escrito como foi ditado. É o único programa que ele pode abrir.
+- O uso do Gemini é uma estimativa: o servidor conta os próprios pedidos e não vê outros usos do mesmo projeto Google.
 
 ## Falta fazer
 

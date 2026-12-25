@@ -5,6 +5,7 @@ import wave
 from dataclasses import dataclass
 from functools import lru_cache
 
+import numpy as np
 from fastapi import HTTPException
 from faster_whisper import WhisperModel
 
@@ -20,6 +21,8 @@ DEVICE = "cpu"
 COMPUTE_TYPE = "int8"
 # Medido no Ryzen 5 5600: 8 threads transcrevem 24% mais rápido que o padrão de 4; 12 não ajudam. Medir de novo ao trocar de máquina.
 CPU_THREADS = 8
+# 15 s em quadros de 10 ms. O Whisper sempre completa o áudio com vazio até 30 s, e isso é o que mais demora.
+SHORT_WINDOW_FRAMES = 1500
 NO_SPEECH_PROBABILITY_THRESHOLD = 0.6
 AVG_LOGPROB_THRESHOLD = -1.0
 STT_DIAGNOSTICS = False
@@ -42,9 +45,18 @@ class TranscriptionResult:
         return self.text if self.has_speech and not self.low_confidence else ""
 
 
+class ShortWindowWhisperModel(WhisperModel):
+    """Descarta metade do preenchimento em falas de até 15 s; as mais longas usam a janela normal."""
+
+    def encode(self, features: np.ndarray):
+        if not features[..., SHORT_WINDOW_FRAMES:].any():
+            features = np.ascontiguousarray(features[..., :SHORT_WINDOW_FRAMES])
+        return super().encode(features)
+
+
 @lru_cache
 def get_model() -> WhisperModel:
-    return WhisperModel(MODEL_SIZE, device=DEVICE, compute_type=COMPUTE_TYPE, cpu_threads=CPU_THREADS)
+    return ShortWindowWhisperModel(MODEL_SIZE, device=DEVICE, compute_type=COMPUTE_TYPE, cpu_threads=CPU_THREADS)
 
 
 def report_transcription_diagnostics(

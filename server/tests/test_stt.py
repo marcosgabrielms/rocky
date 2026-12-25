@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 import sys
 
+import numpy as np
+
 try:
     from fastapi import HTTPException
 except ModuleNotFoundError:
@@ -132,6 +134,18 @@ class SttConfidenceTest(unittest.TestCase):
             text = stt.transcribe(b"audio", None, use_wake_hotword=False)
         self.assertEqual(text, "horas")
         self.assertIsNone(model.calls[0]["hotwords"])
+
+
+class ShortWindowTest(unittest.TestCase):
+    def test_only_empty_padding_is_discarded(self) -> None:
+        model = stt.ShortWindowWhisperModel.__new__(stt.ShortWindowWhisperModel)
+        with patch.object(stt.WhisperModel, "encode", create=True, side_effect=lambda features: features.shape) as encode:
+            features = np.zeros((80, 3000), dtype=np.float32)
+            features[:, :400] = 1
+            self.assertEqual(model.encode(features), (80, 1500))
+            features[:, 1500] = 1
+            self.assertEqual(model.encode(features), (80, 3000))
+        self.assertEqual(encode.call_count, 2)
 
 
 if __name__ == "__main__":

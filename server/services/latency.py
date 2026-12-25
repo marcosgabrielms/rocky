@@ -16,6 +16,7 @@ class LatencyTrace:
         self._clock = clock
         self._started_at = clock()
         self._events: dict[str, int] = {}
+        self._durations: dict[str, int] = {}
         self.request_id = next(_request_ids)
 
     def mark(self, event: str) -> bool:
@@ -28,15 +29,17 @@ class LatencyTrace:
 
     def metric(self, name: str, start: str, end: str) -> None:
         if start in self._events and end in self._events:
-            self.report(name, self._events[end] - self._events[start], kind="duration")
+            duration_ms = self._events[end] - self._events[start]
+            self._durations.setdefault(name, duration_ms)
+            self.report(name, duration_ms, kind="duration")
 
     def report(self, name: str, value: object, kind: str = "info") -> None:
         technical(f"[KODA LATENCY] clock=backend_request request={self.request_id} kind={kind} {name}={value}")
 
     def summary(self) -> None:
         """Mostra uma linha curta com as durações já medidas nesta interação."""
-        fields = (("STT", "stt_ms"), ("GPT", "llm_first_token_ms"), ("TTS", "tts_first_sentence_ms"))
-        parts = [f"{label} {self._events[name] / 1000:.1f}s" for label, name in fields if name in self._events]
+        fields = (("STT", "stt_ms"), ("LLM", "llm_first_token_ms"), ("TTS", "tts_first_sentence_ms"))
+        parts = [f"{label} {self._durations[name] / 1000:.1f}s" for label, name in fields if name in self._durations]
         if parts:
             info("Latência: " + " | ".join(parts))
 

@@ -34,6 +34,16 @@ class LatencyTest(unittest.TestCase):
         self.assertIn("kind=event stt_done_ms=125", log)
         self.assertIn("kind=duration stt_ms=125", log)
 
+    def test_summary_shows_each_measured_stage(self) -> None:
+        with redirect_stdout(self.output):
+            trace = LatencyTrace(self.clock)
+            trace.mark("stt_start")
+            self.now += 1.5
+            trace.mark("stt_done")
+            trace.metric("stt_ms", "stt_start", "stt_done")
+            trace.summary()
+        self.assertIn("Latência: STT 1.5s\n", self.output.getvalue())
+
     def test_first_event_is_not_overwritten_by_later_segments(self) -> None:
         with redirect_stdout(self.output), latency_scope(self.clock):
             self.assertTrue(mark_latency("tts_start"))
